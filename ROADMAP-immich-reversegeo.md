@@ -1,4 +1,4 @@
-# Immich ReverseGeo LXC - v0.8
+# Immich ReverseGeo LXC - v0.9
 
 ## Scope and decisions
 
@@ -43,6 +43,8 @@ Requires IRG-005 and IRG-008.
 - [ ] IRG-011 Use the existing Core release/update mechanisms and stage and validate the native package before stopping the active service. Keep configuration, keys and data across updates. Validate a failed download or validation leaves the current runtime available and define recovery for startup failures or incompatible data changes.
 - [ ] IRG-012 Verify updater origin and pin, restart, no-new-release behavior, failed update and one version upgrade through the normal `update` entry point. Review the installer diff and publish install instructions after verification.
 
+- [ ] IRG-013 Implement and verify stable release selection, asset digest and signed provenance checks against the expected upstream release workflow, package identity, supported database schema and idle worker checks. Exercise rejection paths before enabling unpinned application updates. Activation remains operator-invoked and depends on IRG-009/011/012.
+
 ## Collision review (v0.3)
 
 Static review of upstream `398de97` and the existing installer contracts. Live compatibility is still open.
@@ -60,9 +62,11 @@ Source review: [database writes and resets](https://github.com/immich-reversegeo
 
 ## Ongoing maintenance
 
-The shared manual, agent-assisted maintenance cycle applies to this installer preview. New ReverseGeo application releases require individual approval until staged updates and database integration pass LXC verification. At that point, review the release policy. See [AGENTS.md](AGENTS.md#immich-reversegeo---standalone-native-release-package).
+The shared manual, agent-assisted maintenance cycle applies to this installer preview. New ReverseGeo application releases require individual approval until staged updates and database integration pass LXC verification. After the gates in IRG-013 have passed, an operator-invoked `update` may select a newer stable upstream release without an application pin or manual approval per release. The common Core pin remains unchanged by application updates. See [AGENTS.md](AGENTS.md#immich-reversegeo---standalone-native-release-package).
 
 ## Change log
+
+- v0.9 - Defined the operator-invoked update target and the gates required before ending interim per-release approval.
 
 - v0.8 - Established the maintenance cycle and interim release policy.
 
