@@ -1,4 +1,4 @@
-# Immich ReverseGeo LXC - v0.2
+# Immich ReverseGeo LXC - v0.3
 
 ## Scope and decisions
 
@@ -42,7 +42,23 @@ Requires IRG-005 and IRG-008.
 - [ ] IRG-011 Use the existing Core release/update mechanisms and stage the native build before stopping the active service. Keep configuration, keys and data across updates. Validate a failed build leaves the current runtime available and define recovery for startup failures or incompatible data changes.
 - [ ] IRG-012 Verify updater origin and pin, restart, no-new-release behavior, failed update and one version upgrade through the normal `update` entry point. Review the installer diff and publish install instructions after verification.
 
+## Collision review (v0.3)
+
+Static review of upstream `398de97` and the existing installer contracts. Live compatibility is still open.
+
+| Area | Finding and verification |
+| --- | --- |
+| Immich metadata writes | **Confirmed overlap.** ReverseGeo updates `asset_exif.city/state/country`, and its reset can clear these fields in bulk. Upstream explicitly warns that Immich's own reverse geocoding can overwrite the same fields. Selected corrections lock and recheck their reviewed rows, but those locks only cover the transaction. Test an Immich metadata refresh and a manual location change on disposable data (IRG-005/009). Establish one owner for automated location writes before enabling ReverseGeo processing. |
+| ReverseGeo jobs | A process-local semaphore coordinates runs inside one instance. This is not a cross-LXC lock. Verify the initial scheduling state and test with one active ReverseGeo worker per Immich database. Review reset and retry behavior before any overlapping run or migration (IRG-009). |
+| Immich Tools and database load | The existing Tools audit recorded read-only PostgreSQL operations for its reviewed release. No direct SQL write collision was identified there. API-triggered Immich jobs can still overlap, and all services can compete for DB connections, CPU and I/O. Review relevant Tools API actions and test concurrent reads during a small ReverseGeo batch (IRG-009). |
+| Service and network | ReverseGeo's upstream HTTP port is 8080, Tools defaults to 8001, and independent LXCs have separate listeners. Verify unique proxy routing and access control. Upstream advises against public exposure of the ReverseGeo UI; confirm the selected release's authentication behavior before exposing it beyond the intended network (IRG-008/010). |
+| Resources and storage | A separate LXC isolates service limits, while the Proxmox host and storage remain shared. Check native build peaks, geodata downloads and cache growth during Immich import/ML activity before setting resource defaults. Keep ReverseGeo state and cache on its own volume paths (IRG-007/008). |
+| Installer and updates | Use a separate slug, service, configuration, state and release tracking. Verify the generated updater targets only ReverseGeo and uses the existing shared Core pin. Check database compatibility across independently scheduled Immich and ReverseGeo updates, including pending runs at upgrade time (IRG-011/012). |
+
+Source review: [database writes and resets](https://github.com/immich-reversegeo/immich-reversegeo/blob/398de97f457a41594e7cd38436fe93d21035df08/src/ImmichReverseGeo.Web/Services/ImmichDbRepository.cs), [background processing](https://github.com/immich-reversegeo/immich-reversegeo/blob/398de97f457a41594e7cd38436fe93d21035df08/src/ImmichReverseGeo.Web/Services/ProcessingBackgroundService.cs), and [Immich Tools audit](ROADMAP-immich-tools.md).
+
 ## Change log
 
+- v0.3 - Recorded collision findings and linked the remaining checks to installer milestones.
 - v0.2 - Added Community Scripts reuse requirements, the Docker-to-native build mapping, ordered milestones and verification criteria.
 - v0.1 - Recorded the initial upstream review and integration scope.
