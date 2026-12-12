@@ -36,6 +36,14 @@ variables
 color
 catch_errors
 
+msg_warn "Disable built-in Reverse Geocoding in the Immich instance before proceeding."
+echo "Immich → Administration → Settings → Reverse Geocoding"
+echo "Immich and ReverseGeo can otherwise overwrite each other's location names."
+if ! prompt_confirm "Have you disabled built-in Reverse Geocoding in Immich?" "n"; then
+  msg_warn "Cancelled. Disable the Immich setting and rerun from an interactive console."
+  exit 1
+fi
+
 # Refresh the installed updater before any application-update decision.
 # On a host, or without this application's installation, leave it untouched.
 case "$(detect_lxc_platform)" in

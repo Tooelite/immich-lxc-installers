@@ -1,11 +1,11 @@
-# Immich ReverseGeo LXC - v0.9
+# Immich ReverseGeo LXC - v0.10
 
 ## Scope and decisions
 
 - Port Immich ReverseGeo to an independent, unprivileged Proxmox LXC using the existing Community Scripts installer contract. Use the same immutable Core pin as Immich and Immich Tools, currently `12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854`.
 - Reuse the pinned Core for provisioning, release handling and the generated updater wherever it supplies the required behavior. Reuse existing installer patterns from `ct/immich-tools.sh` and `install/immich-tools-install.sh`. Add ReverseGeo-specific code only for gaps demonstrated by inspecting the available helpers and app requirements.
 - Planned entry points: `ct/immich-reversegeo.sh` and `install/immich-reversegeo-install.sh`. Deploy the verified upstream web release package natively, using the existing Core prebuild path. Application changes require a demonstrated gap.
-- **Required before operation:** Disable Immich's built-in Reverse Geocoding in the Immich instance through Administration → Settings → Reverse Geocoding before running ReverseGeo. ReverseGeo uses existing GPS coordinates. This is an upstream prerequisite and an operator step. The installer leaves Immich settings under the operator's control. [Upstream prerequisite](https://github.com/immich-reversegeo/immich-reversegeo#important-notes) · [Immich settings reference](https://docs.immich.app/administration/system-settings/#reverse-geocoding-settings)
+- **Required before operation:** Disable Immich's built-in Reverse Geocoding in the Immich instance through Administration → Settings → Reverse Geocoding before running ReverseGeo. ReverseGeo uses existing GPS coordinates. This upstream prerequisite requires explicit operator confirmation at the shared CT entry point before each install or update. The Core prompt defaults to no and stops unattended runs. The installer leaves Immich settings under the operator's control. [Upstream prerequisite](https://github.com/immich-reversegeo/immich-reversegeo#important-notes) · [Immich settings reference](https://docs.immich.app/administration/system-settings/#reverse-geocoding-settings)
 - Open: native Debian runtime verification, minimum PostgreSQL privileges, and resource defaults. The native package starts and restarts in a Debian 13 amd64 shell environment. Fresh Proxmox LXC installation and Immich integration remain unverified.
 
 ## M0 - Evidence
@@ -65,6 +65,8 @@ Source review: [database writes and resets](https://github.com/immich-reversegeo
 The shared manual, agent-assisted maintenance cycle applies to this installer preview. New ReverseGeo application releases require individual approval until staged updates and database integration pass LXC verification. After the gates in IRG-013 have passed, an operator-invoked `update` may select a newer stable upstream release without an application pin or manual approval per release. The common Core pin remains unchanged by application updates. See [AGENTS.md](AGENTS.md#immich-reversegeo---standalone-native-release-package).
 
 ## Change log
+
+- v0.10 - Added required interactive confirmation of the Immich Reverse Geocoding setting before installation or update.
 
 - v0.9 - Defined the operator-invoked update target and the gates required before ending interim per-release approval.
 

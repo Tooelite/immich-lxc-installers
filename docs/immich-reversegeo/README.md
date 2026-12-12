@@ -4,6 +4,8 @@ The installer deploys the upstream v0.1.0 native release to a separate unprivile
 
 ## Install on Proxmox
 
+First disable **Immich’s built-in Reverse Geocoding** in the Immich instance under **Administration → Settings → Reverse Geocoding**. The installer asks you to confirm this in the console, and the same confirmation is required for `update`. Answer **yes** only after changing the setting. The default is **no**. Cancelled or unattended runs stop before provisioning or application updates. The script does not change Immich settings.
+
 ```bash
 curl -fsSLo /tmp/immich-reversegeo-ct.sh https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main/ct/immich-reversegeo.sh &&
   bash /tmp/immich-reversegeo-ct.sh
