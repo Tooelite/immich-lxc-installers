@@ -1,10 +1,11 @@
-# Immich ReverseGeo LXC - v0.3
+# Immich ReverseGeo LXC - v0.4
 
 ## Scope and decisions
 
 - Port Immich ReverseGeo to an independent, unprivileged Proxmox LXC using the existing Community Scripts installer contract. Use the same immutable Core pin as Immich and Immich Tools, currently `12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854`.
 - Reuse the pinned Core for provisioning, release handling and the generated updater wherever it supplies the required behavior. Reuse existing installer patterns from `ct/immich-tools.sh` and `install/immich-tools-install.sh`. Add ReverseGeo-specific code only for gaps demonstrated by inspecting the available helpers and app requirements.
 - Planned entry points: `ct/immich-reversegeo.sh` and `install/immich-reversegeo-install.sh`. Package the upstream app natively from an identified release. Application changes require a demonstrated gap.
+- **Required before operation:** Disable Immich's built-in Reverse Geocoding in the Immich instance through Administration → Settings → Reverse Geocoding before running ReverseGeo. ReverseGeo uses existing GPS coordinates. This is an upstream prerequisite and an operator step. The installer leaves Immich settings under the operator's control. [Upstream prerequisite](https://github.com/immich-reversegeo/immich-reversegeo#important-notes) · [Immich settings reference](https://docs.immich.app/administration/system-settings/#reverse-geocoding-settings)
 - Open: verified release baseline, native Debian package/helper selection, minimum PostgreSQL privileges, resource defaults and application release policy. No native build or compatibility test has been run.
 
 ## M0 - Evidence
@@ -48,7 +49,7 @@ Static review of upstream `398de97` and the existing installer contracts. Live c
 
 | Area | Finding and verification |
 | --- | --- |
-| Immich metadata writes | **Confirmed overlap.** ReverseGeo updates `asset_exif.city/state/country`, and its reset can clear these fields in bulk. Upstream explicitly warns that Immich's own reverse geocoding can overwrite the same fields. Selected corrections lock and recheck their reviewed rows, but those locks only cover the transaction. Test an Immich metadata refresh and a manual location change on disposable data (IRG-005/009). Establish one owner for automated location writes before enabling ReverseGeo processing. |
+| Immich metadata writes | **Confirmed overlap.** ReverseGeo updates `asset_exif.city/state/country`, and its reset can clear these fields in bulk. Upstream explicitly warns that Immich's own reverse geocoding can overwrite the same fields. Selected corrections lock and recheck their reviewed rows, but those locks only cover the transaction. Test an Immich metadata refresh and a manual location change on disposable data (IRG-005/009). Disable Immich's built-in Reverse Geocoding before any ReverseGeo run, as required by upstream. Verify the supported workflow with that setting disabled. |
 | ReverseGeo jobs | A process-local semaphore coordinates runs inside one instance. This is not a cross-LXC lock. Verify the initial scheduling state and test with one active ReverseGeo worker per Immich database. Review reset and retry behavior before any overlapping run or migration (IRG-009). |
 | Immich Tools and database load | The existing Tools audit recorded read-only PostgreSQL operations for its reviewed release. No direct SQL write collision was identified there. API-triggered Immich jobs can still overlap, and all services can compete for DB connections, CPU and I/O. Review relevant Tools API actions and test concurrent reads during a small ReverseGeo batch (IRG-009). |
 | Service and network | ReverseGeo's upstream HTTP port is 8080, Tools defaults to 8001, and independent LXCs have separate listeners. Verify unique proxy routing and access control. Upstream advises against public exposure of the ReverseGeo UI; confirm the selected release's authentication behavior before exposing it beyond the intended network (IRG-008/010). |
@@ -59,6 +60,7 @@ Source review: [database writes and resets](https://github.com/immich-reversegeo
 
 ## Change log
 
+- v0.4 - Made disabling Immich's built-in Reverse Geocoding an explicit upstream prerequisite before operation.
 - v0.3 - Recorded collision findings and linked the remaining checks to installer milestones.
 - v0.2 - Added Community Scripts reuse requirements, the Docker-to-native build mapping, ordered milestones and verification criteria.
 - v0.1 - Recorded the initial upstream review and integration scope.
