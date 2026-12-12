@@ -1,34 +1,34 @@
-# Immich ReverseGeo LXC - v0.5
+# Immich ReverseGeo LXC - v0.6
 
 ## Scope and decisions
 
 - Port Immich ReverseGeo to an independent, unprivileged Proxmox LXC using the existing Community Scripts installer contract. Use the same immutable Core pin as Immich and Immich Tools, currently `12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854`.
 - Reuse the pinned Core for provisioning, release handling and the generated updater wherever it supplies the required behavior. Reuse existing installer patterns from `ct/immich-tools.sh` and `install/immich-tools-install.sh`. Add ReverseGeo-specific code only for gaps demonstrated by inspecting the available helpers and app requirements.
-- Planned entry points: `ct/immich-reversegeo.sh` and `install/immich-reversegeo-install.sh`. Package the upstream app natively from an identified release. Application changes require a demonstrated gap.
+- Planned entry points: `ct/immich-reversegeo.sh` and `install/immich-reversegeo-install.sh`. Deploy the verified upstream web release package natively, using the existing Core prebuild path. Application changes require a demonstrated gap.
 - **Required before operation:** Disable Immich's built-in Reverse Geocoding in the Immich instance through Administration → Settings → Reverse Geocoding before running ReverseGeo. ReverseGeo uses existing GPS coordinates. This is an upstream prerequisite and an operator step. The installer leaves Immich settings under the operator's control. [Upstream prerequisite](https://github.com/immich-reversegeo/immich-reversegeo#important-notes) · [Immich settings reference](https://docs.immich.app/administration/system-settings/#reverse-geocoding-settings)
-- Open: verified release baseline, native Debian runtime verification, minimum PostgreSQL privileges, resource defaults and application release policy. No native build or compatibility test has been run.
+- Open: native Debian runtime verification, minimum PostgreSQL privileges, resource defaults and application release policy. No native build or compatibility test has been run.
 
 ## M0 - Evidence
 
 - [x] IRG-001 Review the [upstream Dockerfile](https://github.com/immich-reversegeo/immich-reversegeo/blob/master/src/ImmichReverseGeo.Web/Dockerfile) (blob `287cc84`), [Compose file](https://github.com/immich-reversegeo/immich-reversegeo/blob/master/docker-compose.yml) (blob `9b6be7e`) and [web project](https://github.com/immich-reversegeo/immich-reversegeo/blob/master/src/ImmichReverseGeo.Web/ImmichReverseGeo.Web.csproj) (blob `73bcbe2`). The image uses .NET 10, framework-dependent publish for Linux x64 and arm64, a separate bundled-data copy, and a non-root runtime. Dependencies include DuckDB, SQLite and Npgsql. Compose provides persistent paths and process environment variables. Upstream is [AGPL-3.0](https://github.com/immich-reversegeo/immich-reversegeo/blob/master/LICENSE).
 - [x] IRG-002 Review the [Immich Tools roadmap](ROADMAP-immich-tools.md), [CT script](ct/immich-tools.sh) and [install script](install/immich-tools-install.sh). The existing patterns cover independent provisioning, pinned Core, canonical fork origin, the generated updater and staged builds.
 - [x] IRG-003 Identify reusable .NET and release helpers. The exact [Core pin](https://github.com/community-scripts/core/blob/12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854/lib/runtime.func) includes `setup_dotnet`; `DOTNET_VERSION=10 DOTNET_TYPE=sdk setup_dotnet` covers the build toolchain. The pinned [forge helpers](https://github.com/community-scripts/core/blob/12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854/lib/forge.func) provide GitHub release checking and deployment to a staging target. The [Lingarr installer](https://github.com/community-scripts/ProxmoxVE/blob/4f806a036f307eab0ce112eb6403895f5dd44d78/install/lingarr-install.sh) is a native precedent for .NET 10 setup, GitHub source acquisition, framework-dependent publish and systemd. The standard path leaves ReverseGeo-specific build and data validation to the installer.
-- [ ] IRG-004 Select a released tag and record its commit, SDK requirements and architecture-specific runtime dependencies. Verify how its bundled databases are delivered. Upstream [Git attributes](https://github.com/immich-reversegeo/immich-reversegeo/blob/master/.gitattributes) mark bundled `*.db` files as Git LFS objects. The source acquisition test must distinguish real databases from LFS pointers before accepting a release artifact. Upstream's changelog lists 0.2.0, but GitHub Contents lookups for `v0.2.0` and `0.2.0` both returned no matching ref. The release tag and source artifact remain unverified.
-- [ ] IRG-005 Audit SQL reads, updates and reset operations against the selected tag. Record supported Immich schemas, minimum candidate privileges and any statements that require broader rights. Upstream writes location fields directly and calls for disabling Immich reverse geocoding before use to avoid competing writes. Verify permissions and behavior with a disposable Immich database before enabling writes on a deployed instance.
+- [x] IRG-004 Verify the initial [published release](https://github.com/immich-reversegeo/immich-reversegeo/releases/tag/v0.1.0): `v0.1.0` points to `cfc50af803f35887c575db664628ae72691c9d5f` and was the latest published release returned by GitHub. Downloaded `immich-reversegeo-web.zip`, checked its ZIP integrity, matched embedded source metadata against the tag and matched SHA-256 `f38d1643ed342c2145872047d73a94e83899a8cc5944e827b963213b34be312f` against both the release API asset digest and `SHA256SUMS`. The package contains the DLL, ASP.NET Core 10 runtime metadata, static asset metadata, and Linux x64 and arm64 native DuckDB/SQLite libraries. Both bundled databases have valid SQLite headers and hash to their tagged Git LFS object IDs. Native startup is still unverified.
+- [ ] IRG-005 Finish auditing SQL reads, updates and reset operations against the selected tag. Initial v0.1.0 review found reads from `asset` and `asset_exif`, plus updates and bulk resets of `asset_exif.city/state/country`. Verify the minimum permissions against a real matching schema, including `RETURNING` and reset scopes. Record supported Immich schemas, minimum candidate privileges and any statements that require broader rights. Upstream writes location fields directly and calls for disabling Immich reverse geocoding before use to avoid competing writes. Verify permissions and behavior with a disposable Immich database before enabling writes on a deployed instance.
 
-## M1 - Native build and installation
+## M1 - Native installation
 
 Requires IRG-003 and IRG-004.
 
 | Upstream image step | Native LXC equivalent |
 | --- | --- |
-| .NET 10 build and ASP.NET runtime images | Use the pinned Core's `setup_dotnet` SDK helper as in Lingarr. Verify the SDK and ASP.NET Core runtime on the target Debian template and identify any native libraries needed by DuckDB, SQLite and globalization. |
-| Restore for `linux-x64` or `linux-arm64` and publish in Release mode | Resolve the architecture, restore for that runtime identifier and publish framework-dependent with `--no-restore` and `UseAppHost=false` into a staging directory. Advertise only architectures verified by a clean install. |
-| Separate copy of `bundled-data` | Install the complete bundled data beside the published application, checking required databases are present and readable. The project excludes this directory from the standard publish output. |
+| .NET 10 build and ASP.NET runtime images | Install only the required ASP.NET Core 10 runtime with `DOTNET_VERSION=10 DOTNET_TYPE=aspnetcore setup_dotnet`. Verify native library loading on the target Debian template. |
+| Restore and publish | Use the pinned Core GitHub release helper in `prebuild` mode with the exact `immich-reversegeo-web.zip` asset name. Stage extraction and validate release identity and required files before activation. Follow the [Shoko native installer](https://github.com/community-scripts/ProxmoxVE/blob/4f806a036f307eab0ce112eb6403895f5dd44d78/install/shoko-install.sh) for the runtime-plus-prebuilt-ZIP pattern. |
+| Separate copy of `bundled-data` | Keep the bundled data from the published ZIP beside the app and check SQLite headers before starting it. No SDK, Git LFS checkout, Docker image or second install path is required for this package. |
 | Non-root user, port 8080, `/config` and `/data` | Use a non-root systemd service running `dotnet ImmichReverseGeo.Web.dll`. Preserve the two writable paths through `CONFIG_DIR` and `DATA_DIR`, including Data Protection keys and cache state. Pass protected database settings as process environment and document network exposure. |
 
 - [ ] IRG-006 Add the two installer entry points with existing Core provisioning, canonical installer origin, shared Core pin and generated `update`. Keep shared Core unmodified.
-- [ ] IRG-007 Implement the native build and service from the mapping above. Keep release files separate from persistent state. Set CPU, RAM and disk defaults after measuring a clean build and initial dataset use.
+- [ ] IRG-007 Implement staged package deployment and the native service from the mapping above. Keep release files separate from persistent state. Set CPU, RAM and disk defaults after measuring installation, service startup and initial dataset use.
 - [ ] IRG-008 Verify install, startup, HTTP response and restart in a fresh LXC using the normal installer entry point. Check bundled lookups and persistent paths. Reuse existing upstream or repository checks.
 
 ## M2 - Immich integration
@@ -40,7 +40,7 @@ Requires IRG-005 and IRG-008.
 
 ## M3 - Update and release readiness
 
-- [ ] IRG-011 Use the existing Core release/update mechanisms and stage the native build before stopping the active service. Keep configuration, keys and data across updates. Validate a failed build leaves the current runtime available and define recovery for startup failures or incompatible data changes.
+- [ ] IRG-011 Use the existing Core release/update mechanisms and stage and validate the native package before stopping the active service. Keep configuration, keys and data across updates. Validate a failed download or validation leaves the current runtime available and define recovery for startup failures or incompatible data changes.
 - [ ] IRG-012 Verify updater origin and pin, restart, no-new-release behavior, failed update and one version upgrade through the normal `update` entry point. Review the installer diff and publish install instructions after verification.
 
 ## Collision review (v0.3)
@@ -53,13 +53,14 @@ Static review of upstream `398de97` and the existing installer contracts. Live c
 | ReverseGeo jobs | A process-local semaphore coordinates runs inside one instance. This is not a cross-LXC lock. Verify the initial scheduling state and test with one active ReverseGeo worker per Immich database. Review reset and retry behavior before any overlapping run or migration (IRG-009). |
 | Immich Tools and database load | The existing Tools audit recorded read-only PostgreSQL operations for its reviewed release. No direct SQL write collision was identified there. API-triggered Immich jobs can still overlap, and all services can compete for DB connections, CPU and I/O. Review relevant Tools API actions and test concurrent reads during a small ReverseGeo batch (IRG-009). |
 | Service and network | ReverseGeo's upstream HTTP port is 8080, Tools defaults to 8001, and independent LXCs have separate listeners. Verify unique proxy routing and access control. Upstream advises against public exposure of the ReverseGeo UI; confirm the selected release's authentication behavior before exposing it beyond the intended network (IRG-008/010). |
-| Resources and storage | A separate LXC isolates service limits, while the Proxmox host and storage remain shared. Check native build peaks, geodata downloads and cache growth during Immich import/ML activity before setting resource defaults. Keep ReverseGeo state and cache on its own volume paths (IRG-007/008). |
+| Resources and storage | A separate LXC isolates service limits, while the Proxmox host and storage remain shared. Check startup, geodata downloads and cache growth during Immich import/ML activity before setting resource defaults. Keep ReverseGeo state and cache on its own volume paths (IRG-007/008). |
 | Installer and updates | Use a separate slug, service, configuration, state and release tracking. Verify the generated updater targets only ReverseGeo and uses the existing shared Core pin. Check database compatibility across independently scheduled Immich and ReverseGeo updates, including pending runs at upgrade time (IRG-011/012). |
 
 Source review: [database writes and resets](https://github.com/immich-reversegeo/immich-reversegeo/blob/398de97f457a41594e7cd38436fe93d21035df08/src/ImmichReverseGeo.Web/Services/ImmichDbRepository.cs), [background processing](https://github.com/immich-reversegeo/immich-reversegeo/blob/398de97f457a41594e7cd38436fe93d21035df08/src/ImmichReverseGeo.Web/Services/ProcessingBackgroundService.cs), and [Immich Tools audit](ROADMAP-immich-tools.md).
 
 ## Change log
 
+- v0.6 - Verified the published v0.1.0 native package and bundled databases, selected the existing Core prebuild path, and recorded initial SQL findings.
 - v0.5 - Verified .NET 10 and GitHub release helpers at the shared Core pin, identified Lingarr as a native precedent, and recorded the unresolved release reference.
 - v0.4 - Made disabling Immich's built-in Reverse Geocoding an explicit upstream prerequisite before operation.
 - v0.3 - Recorded collision findings and linked the remaining checks to installer milestones.
