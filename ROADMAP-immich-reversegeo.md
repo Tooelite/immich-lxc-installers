@@ -1,4 +1,4 @@
-# Immich ReverseGeo LXC - v0.7
+# Immich ReverseGeo LXC - v0.8
 
 ## Scope and decisions
 
@@ -6,7 +6,7 @@
 - Reuse the pinned Core for provisioning, release handling and the generated updater wherever it supplies the required behavior. Reuse existing installer patterns from `ct/immich-tools.sh` and `install/immich-tools-install.sh`. Add ReverseGeo-specific code only for gaps demonstrated by inspecting the available helpers and app requirements.
 - Planned entry points: `ct/immich-reversegeo.sh` and `install/immich-reversegeo-install.sh`. Deploy the verified upstream web release package natively, using the existing Core prebuild path. Application changes require a demonstrated gap.
 - **Required before operation:** Disable Immich's built-in Reverse Geocoding in the Immich instance through Administration → Settings → Reverse Geocoding before running ReverseGeo. ReverseGeo uses existing GPS coordinates. This is an upstream prerequisite and an operator step. The installer leaves Immich settings under the operator's control. [Upstream prerequisite](https://github.com/immich-reversegeo/immich-reversegeo#important-notes) · [Immich settings reference](https://docs.immich.app/administration/system-settings/#reverse-geocoding-settings)
-- Open: native Debian runtime verification, minimum PostgreSQL privileges, resource defaults and application release policy. The native package starts and restarts in a Debian 13 amd64 shell environment. Fresh Proxmox LXC installation and Immich integration remain unverified.
+- Open: native Debian runtime verification, minimum PostgreSQL privileges, and resource defaults. The native package starts and restarts in a Debian 13 amd64 shell environment. Fresh Proxmox LXC installation and Immich integration remain unverified.
 
 ## M0 - Evidence
 
@@ -58,7 +58,13 @@ Static review of upstream `398de97` and the existing installer contracts. Live c
 
 Source review: [database writes and resets](https://github.com/immich-reversegeo/immich-reversegeo/blob/398de97f457a41594e7cd38436fe93d21035df08/src/ImmichReverseGeo.Web/Services/ImmichDbRepository.cs), [background processing](https://github.com/immich-reversegeo/immich-reversegeo/blob/398de97f457a41594e7cd38436fe93d21035df08/src/ImmichReverseGeo.Web/Services/ProcessingBackgroundService.cs), and [Immich Tools audit](ROADMAP-immich-tools.md).
 
+## Ongoing maintenance
+
+The shared manual, agent-assisted maintenance cycle applies to this installer preview. New ReverseGeo application releases require individual approval until staged updates and database integration pass LXC verification. At that point, review the release policy. See [AGENTS.md](AGENTS.md#immich-reversegeo---standalone-native-release-package).
+
 ## Change log
+
+- v0.8 - Established the maintenance cycle and interim release policy.
 
 - v0.7 - Added the native installer preview, usage instructions and Debian smoke-test results. The generated update entry point reports the pinned preview version while staged application upgrades remain open.
 
