@@ -9,8 +9,19 @@ Standalone native [Immich ReverseGeo](https://github.com/immich-reversegeo/immic
 
 ## Recommended LXC settings
 
-The installer deploys ReverseGeo v0.1.0 in an unprivileged Debian 13 LXC. Defaults are 2 vCPUs, 2 GiB RAM and 16 GiB disk. Allow extra space for downloaded country data.
+Use an unprivileged Debian 13 LXC.
 
+| Setting | Starting value |
+| --- | --- |
+| CPU | 1 vCPU |
+| Memory | 1 GiB |
+| Disk | 16 GiB |
+
+Treat these as lean starting values. The 1 GiB memory setting needs observation during processing. The upstream benchmark measured about 544 MB of retained managed memory for the loaded country index alone, not total service memory. See the [upstream benchmark](https://github.com/immich-reversegeo/immich-reversegeo/blob/master/docs/maintainer/OVERTURE_DIVISIONS.md).
+
+ReverseGeo downloads country data on demand. Large country caches can approach 500 MB each, and caches for several countries can grow to many gigabytes. Increase the disk allocation for broader geographic coverage.
+
+Keep the default console with TTY. Leave FUSE, TUN/TAP, Nesting, GPU passthrough and mknod disabled. Leave the filesystem mount list and post-provision host script empty. An APT cache and HTTP/HTTPS proxy are not required by default. Allow direct outbound internet access for package installation and initial country-data downloads.
 ## Install on Proxmox
 
 Disable **Administration → Settings → Reverse Geocoding** in Immich to avoid conflicting location updates. Installation and `update` require manual confirmation and default to **no**. Unattended runs stop. Run on the Proxmox host:
