@@ -146,7 +146,11 @@ Disable **Settings → Schedule** in ReverseGeo and save before connecting. Use 
 
 ## Optional HTTPS with Caddy
 
-The example below handles authentication at the proxy and strips the Authorization header. Use it only with the built-in login disabled. To keep the built-in login, omit both the Caddy basic_auth block and the header_up line.
+Caddy is optional. The installer and the built-in web login do not require a reverse proxy.
+
+The example encrypts traffic from the browser to Caddy. Caddy connects to the ReverseGeo LXC over plain HTTP. In this example, Caddy handles login and strips the `Authorization` header before forwarding requests. Disable the built-in ReverseGeo login when using this configuration.
+
+To use the built-in login behind Caddy instead, omit both the Caddy `basic_auth` block and the `header_up -Authorization` line. Caddy then forwards the Basic Auth credentials to ReverseGeo. Encrypt the connection from Caddy to the LXC as well, or use an encrypted tunnel for that hop. Browser-to-Caddy HTTPS alone does not protect the forwarded credentials.
 
 For an existing private Caddy proxy, point the client hostname to Caddy. Set `ASPNETCORE_URLS=http://192.0.2.20:8080` in the same file, restart ReverseGeo and allow port 8080 only from Caddy. Replace the example address, hostname and password hash (generate with `caddy hash-password`).
 
