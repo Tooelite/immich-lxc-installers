@@ -13,8 +13,9 @@ Create an unprivileged Debian 13 LXC with these starting values:
 
 | Proxmox setting | Recommendation |
 | --- | --- |
-| CPU cores | 1 |
-| Memory | 1,024 MB |
+| CPU cores | 2 |
+| Memory | 2,048 MiB |
+| Swap | 1,024 MiB (configure separately on the Proxmox host) |
 | Disk size | 16 GiB as a lean starting size |
 | Console | Default console with TTY |
 | FUSE support | Disabled |
@@ -29,9 +30,19 @@ Create an unprivileged Debian 13 LXC with these starting values:
 
 Allow direct outbound internet access for package installation and initial country-data downloads. ReverseGeo connects to the Immich PostgreSQL database over the network.
 
-The 1 GiB memory setting is a lean starting value and needs observation during processing. The upstream benchmark measured about 544 MB of retained managed memory for the loaded country index alone, not total service memory. See the [upstream benchmark](https://github.com/immich-reversegeo/immich-reversegeo/blob/master/docs/maintainer/OVERTURE_DIVISIONS.md).
+The installer defaults to 2 CPU cores and 2 GiB of RAM. It does not set a swap limit explicitly. Monitor memory use during the first Overture cache build and increase RAM if needed.
 
 ReverseGeo downloads country data on demand. Large country caches can approach 500 MB each, and caches for several countries can grow to many gigabytes. Increase the disk allocation for broader geographic coverage.
+
+### Adjust memory and swap on an existing LXC
+
+Run these commands on the Proxmox host. Replace `YOUR_CTID` with the ReverseGeo container ID. Check the current limits first. The example sets both limits and will reduce any higher allocation.
+
+```bash
+pct config YOUR_CTID | grep -E '^(memory|swap):'
+pct set YOUR_CTID --memory 2048 --swap 1024
+pct exec YOUR_CTID -- free -h
+```
 
 ## Install on Proxmox
 
