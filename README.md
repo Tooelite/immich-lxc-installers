@@ -2,6 +2,12 @@
 
 Native Proxmox VE installers based on [Community Scripts](https://github.com/community-scripts/ProxmoxVE).
 
+[![Project license: MIT](.github/assets/badges/license-mit.svg)](LICENSE)
+[![Platform: Proxmox VE](.github/assets/badges/platform-proxmox.svg)](https://www.proxmox.com/en/products/proxmox-virtual-environment/overview)
+[![Container: LXC](.github/assets/badges/container-lxc.svg)](https://pve.proxmox.com/wiki/Linux_Container)
+[![OS: Debian 13](.github/assets/badges/os-debian.svg)](https://www.debian.org/releases/trixie/)
+[![Core: Pinned](.github/assets/badges/core-pinned.svg)](#community-scripts-core-maintenance)
+
 | Installer | Documentation |
 | --- | --- |
 | Immich - asset protection and optional read-only SSHFS (RC1) | [Immich](docs/immich/README.md) |

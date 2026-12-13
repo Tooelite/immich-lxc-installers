@@ -2,7 +2,10 @@
 
 Standalone native [Immich ReverseGeo](https://github.com/immich-reversegeo/immich-reversegeo) installer for Proxmox VE.
 
-Status: v0.1.0-rc1.
+[![Project license: MIT](../../.github/assets/badges/license-mit.svg)](../../LICENSE)
+[![Platform: Proxmox VE](../../.github/assets/badges/platform-proxmox.svg)](https://www.proxmox.com/en/products/proxmox-virtual-environment/overview)
+[![Installer: v0.1.0-rc1](../../.github/assets/badges/installer-v0.1.0-rc1.svg)](https://github.com/Tooelite/immich-lxc-installers/releases)
+[![Guide: Installation](../../.github/assets/badges/guide-install.svg)](#install-on-proxmox)
 
 ## Recommended LXC settings
 
