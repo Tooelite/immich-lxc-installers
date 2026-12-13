@@ -1,10 +1,10 @@
 # Immich ReverseGeo LXC installer preview
 
-The installer deploys the upstream v0.1.0 native release to a separate unprivileged Debian 13 LXC. Default resources are 2 vCPUs, 2 GiB RAM and 16 GiB disk. These are starting values for an installation test. Downloaded geodata can require more disk space.
+Native v0.1.0 package for an unprivileged Debian 13 LXC. Defaults are 2 vCPUs, 2 GiB RAM and 16 GiB disk. Allow extra space for downloaded country data.
 
 ## Install on Proxmox
 
-First disable **Immich’s built-in Reverse Geocoding** in the Immich instance under **Administration → Settings → Reverse Geocoding**. The installer asks you to confirm this in the console, and the same confirmation is required for `update`. Answer **yes** only after changing the setting. The default is **no**. Cancelled or unattended runs stop before provisioning or application updates. The script does not change Immich settings.
+Disable **Administration → Settings → Reverse Geocoding** in Immich to avoid conflicting location updates. Installation and `update` require manual confirmation and default to **no**. Unattended runs stop. Run on the Proxmox host:
 
 ```bash
 curl -fsSLo /tmp/immich-reversegeo-ct.sh https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main/ct/immich-reversegeo.sh &&
@@ -18,12 +18,55 @@ systemctl status immich-reversegeo --no-pager
 curl -fSs -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/
 ```
 
-The service starts without Immich credentials. Configuration and data persist under `/var/lib/immich-reversegeo`. The UI listens on loopback. For LAN access, set `ASPNETCORE_URLS` to an address on the trusted network in `/etc/immich-reversegeo/service.env` and restart the service. Follow the [upstream network guidance](https://github.com/immich-reversegeo/immich-reversegeo#important-notes).
+The UI listens on loopback. Use an SSH tunnel or [private HTTPS](#optional-https-with-caddy). With SSH access to the LXC, run `ssh -L 8080:127.0.0.1:8080 user@reversegeo-host` on your workstation and open `http://127.0.0.1:8080`.
 
-## Database integration
+## Connect to Immich
 
-Before connecting a test Immich database, disable built-in Reverse Geocoding in that Immich instance. ReverseGeo writes location names directly to PostgreSQL. Supply database settings through the root-owned service environment file and restart the service. Use a disposable Immich database for validating permissions and writes. The installer does not change the Immich server or create database roles.
+ReverseGeo uses PostgreSQL directly. No Immich API key is required. Back up the database and use a disposable copy for testing. Disable **Settings → Schedule** in ReverseGeo and save before connecting. Replace both example IP addresses below.
+
+1. **PostgreSQL host** — Keep localhost and add the private server IP to `listen_addresses` if needed. Allow the ReverseGeo IP in the firewall and [pg_hba.conf](https://www.postgresql.org/docs/current/auth-pg-hba-conf.html). Start with a dedicated role that can read `asset` and `asset_exif`.
+
+   ```text
+   host  immich  reversegeo  192.0.2.20/32  scram-sha-256
+   ```
+
+   Restart PostgreSQL after listener changes. Reload it for HBA-only changes. The installer does not create database roles.
+
+2. **ReverseGeo LXC** — Uncomment and edit these lines in `/etc/immich-reversegeo/service.env` (root, mode `0600`). Remove any conflicting `DB_HOST`, which overrides `DB_HOSTNAME`.
+
+   ```ini
+   DB_HOSTNAME=192.0.2.10
+   DB_PORT=5432
+   DB_DATABASE_NAME=immich
+   DB_USERNAME=reversegeo
+   DB_PASSWORD='replace-with-database-password'
+   ```
+
+3. Run `systemctl restart immich-reversegeo`. Open **Settings → Database Connection Details → Test Connection**. This checks login only. Processing requires permission to update `asset_exif.city`, `state` and `country`. Avoid **Reset Geo Data** during setup.
+
+## Optional HTTPS with Caddy
+
+For an existing private Caddy proxy, point the client hostname to Caddy. Set `ASPNETCORE_URLS=http://192.0.2.20:8080` in the same file, restart ReverseGeo and allow port 8080 only from Caddy. Replace the example address, hostname and password hash (generate with `caddy hash-password`).
+
+```caddyfile
+geo.example.test {
+    tls internal
+    basic_auth {
+        operator REPLACE_WITH_PASSWORD_HASH
+    }
+    reverse_proxy 192.0.2.20:8080 {
+        header_up -Authorization
+    }
+}
+```
+
+Append the site to the existing Caddyfile. Run `caddy validate --config /etc/caddy/Caddyfile && systemctl reload caddy` on the proxy. Trust the internal CA on clients. Keep the UI private and PostgreSQL on its direct connection.
 
 ## Updates
 
-The generated `update` entry point uses this repository and the shared pinned Community Scripts Core. Application upgrades are pending staged update verification. See the [roadmap](../../ROADMAP-immich-reversegeo.md).
+Run `update` as root in the ReverseGeo LXC. An up-to-date installation with no pending update skips package download and restart.
+
+- **Older previews** — If the updater adds `/app/bundled-data`, restart once when idle. Check `journalctl -u immich-reversegeo -g "ISO 3166 identities loaded"` for a nonzero count.
+- **Before switching** — Back up `/etc/immich-reversegeo`, `/var/lib/immich-reversegeo` and PostgreSQL. Pause scheduling and wait for active jobs. Keep the database disconnected until [schema compatibility is verified](../../ROADMAP-immich-reversegeo.md).
+- **Activation** — The updater verifies the approved ZIP before stopping the service. It checks a single HTTP binding (localhost or IPv4) and retains the previous runtime in `/opt/immich-reversegeo.old`. Verify the UI before resuming scheduling.
+- **Failure** — The updater attempts to restart the previous runtime. Check `journalctl -u immich-reversegeo` before retrying. Runtime rollback cannot undo data migrations. For incompatible data, stop the service and restore matching backups.

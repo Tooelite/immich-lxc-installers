@@ -78,15 +78,105 @@ immich_check_fork() {
 
 immich_check_fork || exit 1
 
+reversegeo_ready() {
+  systemctl is-active --quiet "$APP" &&
+    curl --noproxy '*' -fs --max-time 3 --retry 10 --retry-connrefused --retry-delay 1 \
+      --retry-max-time 30 "$1/" -o /dev/null &&
+    systemctl is-active --quiet "$APP"
+}
+
 function update_script() {
   header_info
-  if [[ ! -s /opt/immich-reversegeo/ImmichReverseGeo.Web.dll ]]; then
-    msg_error "No ${APP} installation found."
+  local dir="/opt/$APP" repo="immich-reversegeo/immich-reversegeo"
+  local release=v0.1.0 commit=cfc50af803f35887c575db664628ae72691c9d5f
+  # SHA-256 of the web ZIP verified against the upstream release workflow attestation.
+  local digest=f38d1643ed342c2145872047d73a94e83899a8cc5944e827b963213b34be312f
+  local archive=immich-reversegeo-web.zip current rc=0 url db
+
+  if [[ ! -s "$dir/ImmichReverseGeo.Web.dll" || ! -s "$dir/release-build.json" ]]; then
+    msg_error "No complete $APP installation found."
     exit 1
   fi
-  msg_ok "This installer preview uses the verified ReverseGeo v0.1.0 package."
-  msg_info "Application upgrades will be enabled after the staged update path is verified."
-  exit 0
+  exec 9>"/run/$APP.lock"
+  flock -n 9 || { msg_error "Another $APP update is running."; exit 1; }
+
+  # Earlier previews installed the data without the production lookup path.
+  if [[ ! /app/bundled-data -ef "$dir/bundled-data" ]]; then
+    test -s "$dir/bundled-data/iso3166.json"
+    mkdir -p /app
+    ln -sT "$dir/bundled-data" /app/bundled-data
+    msg_warn "Linked bundled geodata. If no upgrade follows, restart $APP once when idle."
+  fi
+
+  current=$(jq -er '.version' "$dir/release-build.json")
+  if ! dpkg --compare-versions "$current" le "${release#v}"; then
+    msg_error "Cannot replace installed version $current with $release."
+    exit 1
+  fi
+  check_for_gh_release "$APP" "$repo" "$release" "only reviewed ReverseGeo packages are enabled" || rc=$?
+  if ((rc != 0)); then
+    [[ $rc == 1 && "$current" == "${release#v}" && ! -e "$HOME/.$APP.pending" ]] && exit 0
+    msg_error "Release check failed or the installed version differs from the Core record."
+    exit 1
+  fi
+
+  # A single HTTP binding, as configured by the installer. Never source service.env as root.
+  url=$(sed -n 's/^ASPNETCORE_URLS=//p' "/etc/$APP/service.env")
+  url=${url/http:\/\/0.0.0.0:/http:\/\/127.0.0.1:}
+  if [[ ! "$url" =~ ^http://(localhost|[0-9.]+):[0-9]+$ ]] || ! reversegeo_ready "$url"; then
+    msg_error "Check the running service and its HTTP address in /etc/$APP/service.env."
+    exit 1
+  fi
+  check_container_storage
+  msg_info "Preparing ReverseGeo $release"
+  rm -rf "${dir}.new"
+  # Keep the ZIP until its digest is checked, then use Core's prebuild extractor.
+  var_appversion="$release" USE_ORIGINAL_FILENAME=true fetch_and_deploy_gh_release \
+    "$APP" "$repo" singlefile "$release" "$dir.new" "$archive"
+  if ! printf '%s  %s\n' "$digest" "$dir.new/$archive" | sha256sum --check --status; then
+    msg_error "Unexpected ReverseGeo ZIP digest. The running service was left in place."
+    exit 1
+  fi
+  mkdir "$dir.new/.unpack"
+  _deploy_unpacked_archive "$dir.new/$archive" "$dir.new" "$dir.new/.unpack"
+  rm "$dir.new/$archive"
+  rmdir "$dir.new/.unpack"
+  jq -e --arg version "${release#v}" --arg commit "$commit" \
+    '.version == $version and .sourceCommit == $commit' "$dir.new/release-build.json" >/dev/null
+  test -s "$dir.new/ImmichReverseGeo.Web.dll"
+  test -s "$dir.new/bundled-data/iso3166.json"
+  for db in overture-airports.db overture-country-divisions.db; do
+    cmp -s <(printf 'SQLite format 3\0') <(head -c 16 "$dir.new/bundled-data/defaults/$db")
+  done
+
+  msg_warn "Pause scheduling and wait for any active run to finish."
+  if ! prompt_confirm "Is ReverseGeo idle and the database disconnected or verified compatible with $release?" "n"; then
+    msg_warn "Update cancelled before stopping ReverseGeo."
+    exit 1
+  fi
+
+  # Debian 13: exchange both directories in one rename, keeping the previous runtime.
+  systemctl stop "$APP"
+  if mv -T --exchange "$dir.new" "$dir"; then
+    if systemctl start "$APP" && reversegeo_ready "$url"; then
+      rm -rf "${dir}.old"
+      mv -T "$dir.new" "$dir.old"
+      msg_ok "Updated ReverseGeo to $release"
+      exit 0
+    fi
+    msg_warn "Startup failed. Restoring the previous runtime."
+    systemctl stop "$APP"
+    mv -T --exchange "$dir.new" "$dir"
+  else
+    msg_warn "Could not switch runtime directories. Restarting the installed version."
+  fi
+  systemctl reset-failed "$APP" || true
+  if systemctl start "$APP" && reversegeo_ready "$url"; then
+    msg_error "Update failed. Previous runtime restored."
+  else
+    msg_error "Previous runtime restored but unavailable. Check journalctl -u $APP."
+  fi
+  exit 1
 }
 
 start

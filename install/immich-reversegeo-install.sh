@@ -34,6 +34,12 @@ test -s "$app_dir/ImmichReverseGeo.Web.dll"
 for db in overture-airports.db overture-country-divisions.db; do
   cmp -s <(printf 'SQLite format 3\0') <(head -c 16 "$app_dir/bundled-data/defaults/$db")
 done
+# The production build reads /app/bundled-data even outside Docker.
+test -s "$app_dir/bundled-data/iso3166.json"
+mkdir -p /app
+if [[ ! /app/bundled-data -ef "$app_dir/bundled-data" ]]; then
+  ln -sT "$app_dir/bundled-data" /app/bundled-data
+fi
 msg_ok "Validated Immich ReverseGeo package"
 
 msg_info "Configuring Immich ReverseGeo service"

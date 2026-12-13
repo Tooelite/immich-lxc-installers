@@ -1,10 +1,10 @@
-# Immich ReverseGeo LXC - v0.10
+# Immich ReverseGeo LXC - v0.11
 
 ## Scope and decisions
 
 - Port Immich ReverseGeo to an independent, unprivileged Proxmox LXC using the existing Community Scripts installer contract. Use the same immutable Core pin as Immich and Immich Tools, currently `12d3081e45f10ab2cf0d257d16c3e1c6ec0d3854`.
 - Reuse the pinned Core for provisioning, release handling and the generated updater wherever it supplies the required behavior. Reuse existing installer patterns from `ct/immich-tools.sh` and `install/immich-tools-install.sh`. Add ReverseGeo-specific code only for gaps demonstrated by inspecting the available helpers and app requirements.
-- Planned entry points: `ct/immich-reversegeo.sh` and `install/immich-reversegeo-install.sh`. Deploy the verified upstream web release package natively, using the existing Core prebuild path. Application changes require a demonstrated gap.
+- Entry points: `ct/immich-reversegeo.sh` and `install/immich-reversegeo-install.sh`. Deploy the verified upstream web release package natively, using Core archive extraction. Application changes require a demonstrated gap.
 - **Required before operation:** Disable Immich's built-in Reverse Geocoding in the Immich instance through Administration → Settings → Reverse Geocoding before running ReverseGeo. ReverseGeo uses existing GPS coordinates. This upstream prerequisite requires explicit operator confirmation at the shared CT entry point before each install or update. The Core prompt defaults to no and stops unattended runs. The installer leaves Immich settings under the operator's control. [Upstream prerequisite](https://github.com/immich-reversegeo/immich-reversegeo#important-notes) · [Immich settings reference](https://docs.immich.app/administration/system-settings/#reverse-geocoding-settings)
 - Open: native Debian runtime verification, minimum PostgreSQL privileges, and resource defaults. The native package starts and restarts in a Debian 13 amd64 shell environment. Fresh Proxmox LXC installation and Immich integration remain unverified.
 
@@ -23,8 +23,8 @@ Requires IRG-003 and IRG-004.
 | Upstream image step | Native LXC equivalent |
 | --- | --- |
 | .NET 10 build and ASP.NET runtime images | Install only the required ASP.NET Core 10 runtime with `DOTNET_VERSION=10 DOTNET_TYPE=aspnetcore setup_dotnet`. Verify native library loading on the target Debian template. |
-| Restore and publish | Use the pinned Core GitHub release helper in `prebuild` mode with the exact `immich-reversegeo-web.zip` asset name. Stage extraction and validate release identity and required files before activation. Follow the [Shoko native installer](https://github.com/community-scripts/ProxmoxVE/blob/4f806a036f307eab0ce112eb6403895f5dd44d78/install/shoko-install.sh) for the runtime-plus-prebuilt-ZIP pattern. |
-| Separate copy of `bundled-data` | Keep the bundled data from the published ZIP beside the app and check SQLite headers before starting it. No SDK, Git LFS checkout, Docker image or second install path is required for this package. |
+| Restore and publish | For installation use the pinned Core GitHub release helper in `prebuild` mode with the exact `immich-reversegeo-web.zip` asset name. Stage extraction and validate release identity and required files before activation. Follow the [Shoko native installer](https://github.com/community-scripts/ProxmoxVE/blob/4f806a036f307eab0ce112eb6403895f5dd44d78/install/shoko-install.sh) for the runtime-plus-prebuilt-ZIP pattern. |
+| Separate copy of `bundled-data` | Link the native package’s bundled data to the [production lookup path](https://github.com/immich-reversegeo/immich-reversegeo/blob/cfc50af803f35887c575db664628ae72691c9d5f/src/ImmichReverseGeo.Web/Program.cs#L25-L27) at `/app/bundled-data`. Check the ISO catalog and SQLite headers. No SDK, Git LFS checkout, Docker image or second install path is required for this package. |
 | Non-root user, port 8080, `/config` and `/data` | Use a non-root systemd service running `dotnet ImmichReverseGeo.Web.dll`. Preserve the two writable paths through `CONFIG_DIR` and `DATA_DIR`, including Data Protection keys and cache state. Pass protected database settings as process environment and document network exposure. |
 
 - [x] IRG-006 Add the two installer entry points with existing Core provisioning, canonical installer origin, shared Core pin and generated `update`. Keep shared Core unmodified.
@@ -36,11 +36,13 @@ Requires IRG-003 and IRG-004.
 Requires IRG-005 and IRG-008.
 
 - [ ] IRG-009 Verify connectivity to a separate Immich database, then exercise a preview and a selected write on disposable data. Verify which fields change and how to recover them. Keep database-role creation and changes to Immich settings out of installer provisioning.
-- [ ] IRG-010 Document PostgreSQL settings, initial configuration, backups, reverse-geocoding ownership and optional Immich API access for photo previews. Document disk requirements for downloaded geographic datasets.
+- [ ] IRG-010 PostgreSQL setup, scheduling and optional Caddy HTTPS are documented. v0.1.0 uses direct PostgreSQL access. Verify connection permissions and document dataset storage requirements before release.
 
 ## M3 - Update and release readiness
 
-- [ ] IRG-011 Use the existing Core release/update mechanisms and stage and validate the native package before stopping the active service. Keep configuration, keys and data across updates. Validate a failed download or validation leaves the current runtime available and define recovery for startup failures or incompatible data changes.
+- [x] IRG-011 Stage the approved web ZIP with Core `singlefile`, check its SHA-256 before Core extraction, validate the package and exchange runtime directories on Debian 13. Check systemd and HTTP readiness and restore the previous runtime on startup failure. [Operator instructions](docs/immich-reversegeo/README.md#updates).
+  - Community Scripts reference at `bbbcf060`: [Ollama staging](https://github.com/community-scripts/ProxmoxVE/blob/bbbcf0609c798e222f43ed19c7b3c29102568803/ct/ollama.sh), [Shoko ZIP](https://github.com/community-scripts/ProxmoxVE/blob/bbbcf0609c798e222f43ed19c7b3c29102568803/ct/shoko.sh) and [iVentoy readiness](https://github.com/community-scripts/ProxmoxVE/blob/bbbcf0609c798e222f43ed19c7b3c29102568803/ct/iventoy.sh).
+  - Verified v0.1.0 provenance against `immich-reversegeo/immich-reversegeo/.github/workflows/release.yml` and the IRG-004 source commit. The installer preview retains a manual version pin. Worker and schema confirmation remains manual.
 - [ ] IRG-012 Verify updater origin and pin, restart, no-new-release behavior, failed update and one version upgrade through the normal `update` entry point. Review the installer diff and publish install instructions after verification.
 
 - [ ] IRG-013 Implement and verify stable release selection, asset digest and signed provenance checks against the expected upstream release workflow, package identity, supported database schema and idle worker checks. Exercise rejection paths before enabling unpinned application updates. Activation remains operator-invoked and depends on IRG-009/011/012.
@@ -65,6 +67,8 @@ Source review: [database writes and resets](https://github.com/immich-reversegeo
 The shared manual, agent-assisted maintenance cycle applies to this installer preview. New ReverseGeo application releases require individual approval until staged updates and database integration pass LXC verification. After the gates in IRG-013 have passed, an operator-invoked `update` may select a newer stable upstream release without an application pin or manual approval per release. The common Core pin remains unchanged by application updates. See [AGENTS.md](AGENTS.md#immich-reversegeo---standalone-native-release-package).
 
 ## Change log
+
+- v0.11 - Implemented staged updates for the approved release with HTTP startup verification and runtime recovery. Added the production geodata path and documented PostgreSQL and optional HTTPS configuration.
 
 - v0.10 - Added required interactive confirmation of the Immich Reverse Geocoding setting before installation or update.
 
