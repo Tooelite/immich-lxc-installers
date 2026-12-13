@@ -151,6 +151,6 @@ Append the site to the existing Caddyfile. Run `caddy validate --config /etc/cad
 Run `update` as root in the ReverseGeo LXC. An up-to-date installation with no pending update skips package download and restart.
 
 - **Older previews** — If the updater adds `/app/bundled-data`, restart once when idle. Check `journalctl -u immich-reversegeo -g "ISO 3166 identities loaded"` for a nonzero count.
-- **Before switching** — Back up `/etc/immich-reversegeo`, `/var/lib/immich-reversegeo` and PostgreSQL. Pause scheduling and wait for active jobs. Keep the database disconnected until [schema compatibility is verified](../../ROADMAP-immich-reversegeo.md).
+- **Before switching** — Back up `/etc/immich-reversegeo`, `/var/lib/immich-reversegeo` and PostgreSQL. Pause scheduling and wait for all active jobs to finish. Confirm the switch only if the Immich database is disconnected or you have verified that the new ReverseGeo release supports its schema.
 - **Activation** — The updater verifies the approved ZIP before stopping the service. It checks a single HTTP binding (localhost or IPv4) and retains the previous runtime in `/opt/immich-reversegeo.old`. Verify the UI before resuming scheduling.
 - **Failure** — The updater attempts to restart the previous runtime. Check `journalctl -u immich-reversegeo` before retrying. Runtime rollback cannot undo data migrations. For incompatible data, stop the service and restore matching backups.

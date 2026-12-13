@@ -150,7 +150,7 @@ This orders the mount after local network initialization. It does not guarantee 
 
 ## Patches
 
-The [Immich installer](../../ct/immich.sh) and [installation script](../../install/immich-install.sh) follow the upstream Community Scripts release selection. The fork does not maintain a separate Immich source repository or a modified Community Scripts core.
+The [Immich installer](../../ct/immich.sh) and [installation script](../../install/immich-install.sh) both pin `RELEASE` to the Immich version approved by this fork. The fork does not maintain a separate Immich source repository or a modified Community Scripts core.
 
 Each supported Immich release has a `patches/immich/X.Y.Z/patch.sh` file. The installer uses only the patch matching its selected release and aborts if it is missing or cannot be applied. The source patch is checked before application and applied before building the server and web application.
 
