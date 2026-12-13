@@ -18,7 +18,16 @@ systemctl status immich-reversegeo --no-pager
 curl -fSs -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/
 ```
 
-The UI listens on loopback. Use an SSH tunnel or [private HTTPS](#optional-https-with-caddy). With SSH access to the LXC, run `ssh -L 8080:127.0.0.1:8080 user@reversegeo-host` on your workstation and open `http://127.0.0.1:8080`.
+## Web access
+
+| Connection | Protocol | Default port |
+| --- | --- | --- |
+| Browser → ReverseGeo UI | HTTP | 8080 |
+| ReverseGeo → Immich database | PostgreSQL | 5432 |
+
+The UI defaults to loopback. For direct access on an isolated, trusted LAN, restrict port 8080 to your workstation. In `/etc/immich-reversegeo/service.env`, set `ASPNETCORE_URLS=http://192.0.2.20:8080` using the ReverseGeo LXC's own IP. Run `systemctl restart immich-reversegeo` and open `http://192.0.2.20:8080`. HTTP is unencrypted. Keep the UI private.
+
+[HTTPS with Caddy](#optional-https-with-caddy) is optional and only affects the web UI.
 
 ## Connect to Immich
 
