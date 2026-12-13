@@ -1,4 +1,4 @@
-# Immich Community Installer (RC2)
+# Immich Community Installer (RC1)
 
 **Native Immich on Proxmox VE with protection against automatic asset removal and optional read-only SSHFS libraries.**
 
