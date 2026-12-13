@@ -32,20 +32,22 @@ Allow direct outbound internet access for package installation and initial count
 The 1 GiB memory setting is a lean starting value and needs observation during processing. The upstream benchmark measured about 544 MB of retained managed memory for the loaded country index alone, not total service memory. See the [upstream benchmark](https://github.com/immich-reversegeo/immich-reversegeo/blob/master/docs/maintainer/OVERTURE_DIVISIONS.md).
 
 ReverseGeo downloads country data on demand. Large country caches can approach 500 MB each, and caches for several countries can grow to many gigabytes. Increase the disk allocation for broader geographic coverage.
+
 ## Install on Proxmox
 
-Disable **Administration → Settings → Reverse Geocoding** in Immich to avoid conflicting location updates. Installation and `update` require manual confirmation and default to **no**. Unattended runs stop. Run on the Proxmox host:
+Disable **Administration → Settings → Map & GPS Settings → Reverse Geocoding** in Immich to avoid conflicting location updates. Installation and `update` require manual confirmation and default to **no**. Unattended runs stop. Run on the Proxmox host:
 
 ```bash
 curl -fsSLo /tmp/immich-reversegeo-ct.sh https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main/ct/immich-reversegeo.sh &&
   bash /tmp/immich-reversegeo-ct.sh
 ```
 
-Choose an unused container ID. From the new LXC console:
+Choose an unused container ID and a static private IPv4 address or a DHCP reservation. Open the URL printed at completion from a workstation on the same LAN. To check the service from the LXC console:
 
 ```bash
 systemctl status immich-reversegeo --no-pager
-curl -fSs -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/
+url=$(sed -n 's/^ASPNETCORE_URLS=//p' /etc/immich-reversegeo/service.env)
+curl --noproxy '*' -fSs -o /dev/null -w '%{http_code}\n' "$url/"
 ```
 
 ## Web access
@@ -55,7 +57,9 @@ curl -fSs -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/
 | Browser → ReverseGeo UI | HTTP | 8080 |
 | ReverseGeo → Immich database | PostgreSQL | 5432 |
 
-The UI defaults to loopback. For direct access on an isolated, trusted LAN, restrict port 8080 to your workstation. In `/etc/immich-reversegeo/service.env`, set `ASPNETCORE_URLS=http://192.0.2.20:8080` using the ReverseGeo LXC's own IP. Run `systemctl restart immich-reversegeo` and open `http://192.0.2.20:8080`. HTTP is unencrypted. Keep the UI private.
+New installations bind to the primary private IPv4 address on `eth0` (RFC 1918). Without one, the UI stays on loopback. Restrict TCP 8080 to trusted clients. HTTP is unencrypted.
+
+For earlier loopback installations or an address change, set `ASPNETCORE_URLS=http://192.0.2.20:8080` in `/etc/immich-reversegeo/service.env` using the LXC’s own address. Run `systemctl restart immich-reversegeo` and open the configured URL. Updates preserve this setting.
 
 [HTTPS with Caddy](#optional-https-with-caddy) is optional and only affects the web UI.
 

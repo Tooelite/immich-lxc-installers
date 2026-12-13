@@ -48,8 +48,15 @@ useradd --system --user-group --no-create-home --home-dir "$state_dir" \
 install -d -o immich-reversegeo -g immich-reversegeo -m 0750 "$state_dir" "$state_dir/config" "$state_dir/data"
 install -d -m 0750 /etc/immich-reversegeo
 install -m 0600 /dev/null /etc/immich-reversegeo/service.env
-cat <<'CONFIG' >/etc/immich-reversegeo/service.env
-ASPNETCORE_URLS=http://127.0.0.1:8080
+# Match the PVE Core's primary eth0 address. Only expose the UI on a private LAN.
+ui_ip=$(ip -4 -o addr show dev eth0 2>/dev/null | awk -F '[ /]+' 'NR == 1 {print $4}' || true)
+case "$ui_ip" in
+  10.* | 172.1[6-9].* | 172.2[0-9].* | 172.3[01].* | 192.168.*) ;;
+  *) ui_ip=127.0.0.1 ;;
+esac
+ui_url="http://$ui_ip:8080"
+cat <<CONFIG >/etc/immich-reversegeo/service.env
+ASPNETCORE_URLS=$ui_url
 # Keep the Immich database disconnected until ready to test integration.
 # DB_HOSTNAME=
 # DB_PORT=5432
@@ -80,6 +87,11 @@ RestartSec=5
 WantedBy=multi-user.target
 UNIT
 systemctl enable -q --now immich-reversegeo
+if ! curl --noproxy '*' -fs --max-time 3 --retry 10 --retry-connrefused --retry-delay 1 \
+  --retry-max-time 30 "$ui_url/" -o /dev/null; then
+  msg_error "ReverseGeo did not respond at $ui_url. Check journalctl -u immich-reversegeo."
+  exit 1
+fi
 msg_ok "Configured Immich ReverseGeo service"
 
 motd_ssh

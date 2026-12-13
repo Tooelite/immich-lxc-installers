@@ -49,7 +49,7 @@ color
 catch_errors
 
 msg_warn "Disable built-in Reverse Geocoding in the Immich instance before proceeding."
-echo "Immich → Administration → Settings → Reverse Geocoding"
+echo "Immich → Administration → Settings → Map & GPS Settings → Reverse Geocoding"
 echo "Immich and ReverseGeo can otherwise overwrite each other's location names."
 if ! prompt_confirm "Have you disabled built-in Reverse Geocoding in Immich?" "n"; then
   msg_warn "Cancelled. Disable the Immich setting and rerun from an interactive console."
@@ -196,5 +196,12 @@ build_container
 description
 
 msg_ok "Immich ReverseGeo installation completed."
-echo "The UI listens on 127.0.0.1:8080 inside the LXC."
+ui_url=$(pct exec "$CTID" -- sed -n 's/^ASPNETCORE_URLS=//p' /etc/immich-reversegeo/service.env) || ui_url=""
+if [[ "$ui_url" == "http://127.0.0.1:8080" ]]; then
+  msg_warn "Local access only. No private IPv4 address was available on eth0 during setup."
+elif [[ -n "${IP:-}" && "$ui_url" == "http://${IP}:8080" ]]; then
+  echo -e "${GATEWAY}${BGN}http://${IP}:8080${CL}"
+else
+  msg_warn "Could not confirm the browser URL. Check ASPNETCORE_URLS in /etc/immich-reversegeo/service.env."
+fi
 echo "See docs/immich-reversegeo/README.md in the installer repository for setup."
