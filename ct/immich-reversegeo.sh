@@ -31,6 +31,18 @@ var_os="${var_os:-debian}"
 var_version="${var_version:-13}"
 var_unprivileged="${var_unprivileged:-1}"
 
+# ReverseGeo is fork-only. Keep Core's header_info but supply the banner locally.
+get_header() {
+  cat <<'BANNER'
+    ____                                ______
+   / __ \___ _   _____  ______________ / ____/__  ____
+  / /_/ / _ \ | / / _ \/ ___/ ___/ _ \/ / __/ _ \/ __ \
+ / _, _/  __/ |/ /  __/ /  (__  )  __/ /_/ /  __/ /_/ /
+/_/ |_|\___/|___/\___/_/  /____/\___/\____/\___/\____/
+                                           for Immich
+BANNER
+}
+
 header_info "$APP"
 variables
 color
