@@ -222,7 +222,7 @@ fi
 echo "Immich CT $source_id ($db_host) -> $app CT $client_id ($client_ip)"
 echo "The existing Immich account may have superuser rights. Restrict UI access first."
 if [[ $app == immich-reversegeo ]]; then
-  echo "ReverseGeo has no login. Automatic processing will start disabled."
+  echo "ReverseGeo web access follows the configured login setting. Automatic processing will start disabled."
 fi
 read -r -t 60 -p "Use these credentials and add a SCRAM rule for $client_ip/32 if needed? [y/N] " answer || exit 0
 [[ $answer == [yY] ]] || exit 0
