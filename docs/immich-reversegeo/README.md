@@ -106,12 +106,12 @@ Use manual setup if access fails, the database is external or you want a separat
 
 ### Manual connection
 
-Disable **Settings → Schedule** in ReverseGeo and save before connecting. Replace both example IP addresses below.
+Disable **Settings → Schedule** in ReverseGeo and save before connecting. Use the existing Immich database settings from `/opt/immich/.env` for a native installation. Replace both sample IP addresses, the database name and the username below with the actual values. A separate account is optional.
 
-1. **PostgreSQL host** — Keep localhost and add the private server IP to `listen_addresses` if needed. Allow the ReverseGeo IP in the firewall and [pg_hba.conf](https://www.postgresql.org/docs/current/auth-pg-hba-conf.html). Start with a dedicated role that can read `asset` and `asset_exif`.
+1. **PostgreSQL host** — Keep localhost and add the private server IP to `listen_addresses` if needed. Allow the ReverseGeo IP in the firewall and [pg_hba.conf](https://www.postgresql.org/docs/current/auth-pg-hba-conf.html).
 
    ```text
-   host  immich  reversegeo  192.0.2.20/32  scram-sha-256
+   host  immich  immich  192.0.2.20/32  scram-sha-256
    ```
 
    Restart PostgreSQL after listener changes. Reload it for HBA-only changes. The installer does not create database roles.
@@ -122,7 +122,7 @@ Disable **Settings → Schedule** in ReverseGeo and save before connecting. Repl
    DB_HOSTNAME=192.0.2.10
    DB_PORT=5432
    DB_DATABASE_NAME=immich
-   DB_USERNAME=reversegeo
+   DB_USERNAME=immich
    DB_PASSWORD='replace-with-database-password'
    ```
 
