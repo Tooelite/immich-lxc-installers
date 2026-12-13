@@ -14,7 +14,7 @@ Native Proxmox VE installers based on [Community Scripts](https://github.com/com
 | --- | --- |
 | Immich - asset protection and optional read-only SSHFS (RC1) | [Immich](docs/immich/README.md) |
 | Immich Tools - standalone Immich Power Tools (RC1) | [Immich Tools](docs/immich-tools/README.md) |
-| Immich ReverseGeo - standalone reverse geocoding for Immich (RC1) | [Immich ReverseGeo](docs/immich-reversegeo/README.md) |
+| Immich ReverseGeo - standalone reverse geocoding for Immich (RC2) | [Immich ReverseGeo](docs/immich-reversegeo/README.md) |
 
 ## Community Scripts Core maintenance
 

@@ -8,7 +8,8 @@
       failure handling and recovery.
 - [ ] IRG-013 Implement and verify stable upstream release
       selection according to AGENTS.md.
-- [ ] IRG-014 Evaluate password protection for the web interface.
+- [ ] IRG-014 Verify the optional web login on a fresh LXC and an RC1 upgrade,
+      including disabled credentials and rollback.
 - [ ] IRG-015 Verify optional CTID setup, cancellation, existing
       configuration, disabled scheduling, credential preservation
       and PostgreSQL rule rollback.

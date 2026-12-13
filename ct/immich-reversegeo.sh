@@ -102,13 +102,19 @@ reversegeo_hook_current() {
 # Feed setup via stdin, including across pct exec. Never put secrets in argv.
 reversegeo_input() (
   set +x
-  local choice user password repeat
+  local choice user password repeat options=Y/n
   if [[ $1 == preserve ]]; then
     echo preserve
     exit 0
   fi
   echo "Basic Auth requires an encrypted connection to protect credentials in transit." >&2
-  read -r -p "Protect the ReverseGeo web interface? [Y/n] " choice </dev/tty || exit 1
+  if [[ $1 == upgrade ]]; then
+    options=y/N
+  fi
+  read -r -p "Protect the ReverseGeo web interface? [$options] " choice </dev/tty || exit 1
+  if [[ $1 == upgrade && -z $choice ]]; then
+    choice=n
+  fi
   case ${choice,,} in
     n|no) echo false; exit 0 ;;
     y|yes|'') ;;
@@ -243,7 +249,7 @@ function update_script() {
     exit 1
   fi
   if ! reversegeo_hook_current "$auth_digest"; then
-    local mode=init
+    local mode=upgrade
     if grep -Eq '^[[:space:]]*REVERSEGEO_AUTH_' "/etc/$APP/service.env"; then
       mode=preserve
     fi

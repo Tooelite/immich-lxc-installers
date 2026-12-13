@@ -4,7 +4,7 @@ Standalone native [Immich ReverseGeo](https://github.com/immich-reversegeo/immic
 
 [![Project license: MIT](../../.github/assets/badges/license-mit.svg)](../../LICENSE)
 [![Platform: Proxmox VE](../../.github/assets/badges/platform-proxmox.svg)](https://www.proxmox.com/en/products/proxmox-virtual-environment/overview)
-[![Installer: v0.1.0-rc1](../../.github/assets/badges/installer-v0.1.0-rc1.svg)](https://github.com/Tooelite/immich-lxc-installers/releases)
+[![Installer: v0.1.0-rc2](../../.github/assets/badges/installer-v0.1.0-rc2.svg)](https://github.com/Tooelite/immich-lxc-installers/releases)
 [![Guide: Installation](../../.github/assets/badges/guide-install.svg)](#install-on-proxmox)
 
 ## Recommended LXC settings
@@ -63,7 +63,7 @@ curl --noproxy '*' -sS -o /dev/null -w '%{http_code}\n' "$url/"
 
 ## Web login
 
-Before the first start, choose whether to require a single username and password for the UI, API and Blazor connections. Use an encrypted connection such as an SSH tunnel or HTTPS. Basic Auth does not encrypt traffic. The check above should return `401` with protection enabled and `200` otherwise.
+On a new installation, pressing Enter at the web login prompt (`[Y/n]`) starts credential setup. Choose whether to require a single username and password for the UI, API and Blazor connections. Use an encrypted connection such as an SSH tunnel or HTTPS. Basic Auth does not encrypt traffic. The check above should return `401` with protection enabled and `200` otherwise.
 
 The installer stores `REVERSEGEO_AUTH_ENABLED`, the username (`REVERSEGEO_AUTH_USER`) and a salted PBKDF2 verifier (`REVERSEGEO_AUTH_HASH`) in the existing root-only `/etc/immich-reversegeo/service.env`. To temporarily allow anonymous access, set only `REVERSEGEO_AUTH_ENABLED=false`. Restore `true` to re-enable the saved login. Restart via `systemctl restart immich-reversegeo` after either change. Invalid flags and incomplete enabled credentials prevent startup.
 
@@ -166,7 +166,28 @@ Append the site to the existing Caddyfile. Run `caddy validate --config /etc/cad
 
 ## Updates
 
-Run `update` as root in the ReverseGeo LXC. The first update of an older installation offers the login hook even on the same application version. Pause jobs before confirming the restart. Only installations without any web authentication settings get the initial login prompt. Updates preserve existing credentials, including when disabled. Once the hook and application are current, no restart is needed.
+### Upgrade from RC1 or an earlier installer
+
+RC2 updates the installer and still uses Immich ReverseGeo v0.1.0. No reinstall is needed. Disable Immich’s built-in reverse geocoding, pause scheduled jobs and wait until ReverseGeo is idle. Run the following as root **inside the existing ReverseGeo LXC**.
+
+```bash
+update
+```
+
+If the old updater uses an unpinned Core or points to a different repository, run the fork script once **inside the LXC** to refresh the updater.
+
+```bash
+curl -fsSLo /tmp/immich-reversegeo-ct.sh https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main/ct/immich-reversegeo.sh &&
+  bash /tmp/immich-reversegeo-ct.sh
+```
+
+1. Confirm the hook installation and service restart to continue. Declining cancels the update.
+2. On a previously unprotected installation, press Enter at **Protect the ReverseGeo web interface? [y/N]** to keep anonymous access. Type `y` to set a username and confirm the password.
+3. Existing login settings skip the credentials prompt. Updates and application rollback preserve the username, hash and enabled flag, including when the login is disabled.
+
+Once the hook and application are current, no restart is needed.
+
+### Application updates
 
 - **Older previews** — If the updater adds `/app/bundled-data`, restart once when idle. Check `journalctl -u immich-reversegeo -g "ISO 3166 identities loaded"` for a nonzero count.
 - **Before switching** — Back up `/etc/immich-reversegeo`, `/var/lib/immich-reversegeo` and PostgreSQL. Pause scheduling and wait for all active jobs to finish. Confirm the switch only if the Immich database is disconnected or you have verified that the new ReverseGeo release supports its schema.
