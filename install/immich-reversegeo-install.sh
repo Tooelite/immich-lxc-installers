@@ -11,6 +11,10 @@ verb_ip6
 catch_errors
 setting_up_container
 network_check
+if [[ -e /etc/immich-reversegeo/service.env || -L /etc/immich-reversegeo/service.env ]]; then
+  msg_error "Existing ReverseGeo configuration found. Use update instead."
+  exit 1
+fi
 update_os
 
 case "$(dpkg --print-architecture)" in
@@ -86,12 +90,8 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 UNIT
-systemctl enable -q --now immich-reversegeo
-if ! curl --noproxy '*' -fs --max-time 3 --retry 10 --retry-connrefused --retry-delay 1 \
-  --retry-max-time 30 "$ui_url/" -o /dev/null; then
-  msg_error "ReverseGeo did not respond at $ui_url. Check journalctl -u immich-reversegeo."
-  exit 1
-fi
+# The host configures web authentication before enabling the unit.
+systemctl daemon-reload
 msg_ok "Configured Immich ReverseGeo service"
 
 motd_ssh

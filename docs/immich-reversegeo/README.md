@@ -58,8 +58,24 @@ Choose an unused container ID and a static private IPv4 address or a DHCP reserv
 ```bash
 systemctl status immich-reversegeo --no-pager
 url=$(sed -n 's/^ASPNETCORE_URLS=//p' /etc/immich-reversegeo/service.env)
-curl --noproxy '*' -fSs -o /dev/null -w '%{http_code}\n' "$url/"
+curl --noproxy '*' -sS -o /dev/null -w '%{http_code}\n' "$url/"
 ```
+
+## Web login
+
+Before the first start, choose whether to require a single username and password for the UI, API and Blazor connections. Use an encrypted connection such as an SSH tunnel or HTTPS. Basic Auth does not encrypt traffic. The check above should return `401` with protection enabled and `200` otherwise.
+
+The installer stores `REVERSEGEO_AUTH_ENABLED`, the username (`REVERSEGEO_AUTH_USER`) and a salted PBKDF2 verifier (`REVERSEGEO_AUTH_HASH`) in the existing root-only `/etc/immich-reversegeo/service.env`. To temporarily allow anonymous access, set only `REVERSEGEO_AUTH_ENABLED=false`. Restore `true` to re-enable the saved login. Restart via `systemctl restart immich-reversegeo` after either change. Invalid flags and incomplete enabled credentials prevent startup.
+
+To set or replace credentials manually, set the username and generate the hash in the LXC as root. Paste the output into the existing hash entry, set the flag to `true` and restart. Keep one line per setting.
+
+```bash
+read -rs -p 'New password: ' password && echo
+printf '%s\n' "$password" | dotnet exec --runtimeconfig /opt/immich-reversegeo/ImmichReverseGeo.Web.runtimeconfig.json /usr/local/lib/immich-reversegeo/ReverseGeoAuth.dll
+unset password
+```
+
+The installer loads a [small .NET startup hook](../../misc/immich-reversegeo/ReverseGeoAuth.cs) through a systemd drop-in. Its checksum is pinned in the CT script. It stays outside the application directories during update and rollback. The upstream release remains unchanged.
 
 ## Web access
 
@@ -130,6 +146,8 @@ Disable **Settings → Schedule** in ReverseGeo and save before connecting. Use 
 
 ## Optional HTTPS with Caddy
 
+The example below handles authentication at the proxy and strips the Authorization header. Use it only with the built-in login disabled. To keep the built-in login, omit both the Caddy basic_auth block and the header_up line.
+
 For an existing private Caddy proxy, point the client hostname to Caddy. Set `ASPNETCORE_URLS=http://192.0.2.20:8080` in the same file, restart ReverseGeo and allow port 8080 only from Caddy. Replace the example address, hostname and password hash (generate with `caddy hash-password`).
 
 ```caddyfile
@@ -148,7 +166,7 @@ Append the site to the existing Caddyfile. Run `caddy validate --config /etc/cad
 
 ## Updates
 
-Run `update` as root in the ReverseGeo LXC. An up-to-date installation with no pending update skips package download and restart.
+Run `update` as root in the ReverseGeo LXC. The first update of an older installation offers the login hook even on the same application version. Pause jobs before confirming the restart. Only installations without any web authentication settings get the initial login prompt. Updates preserve existing credentials, including when disabled. Once the hook and application are current, no restart is needed.
 
 - **Older previews** — If the updater adds `/app/bundled-data`, restart once when idle. Check `journalctl -u immich-reversegeo -g "ISO 3166 identities loaded"` for a nonzero count.
 - **Before switching** — Back up `/etc/immich-reversegeo`, `/var/lib/immich-reversegeo` and PostgreSQL. Pause scheduling and wait for all active jobs to finish. Confirm the switch only if the Immich database is disconnected or you have verified that the new ReverseGeo release supports its schema.

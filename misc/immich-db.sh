@@ -144,8 +144,17 @@ import_connection() {
     rm -f "$tmp.original"
     return 1
   fi
-  if systemctl restart "$app" && curl --noproxy '*' -fs --max-time 3 --retry 10 \
-    --retry-connrefused --retry-delay 1 --retry-max-time 30 "$url" -o /dev/null && systemctl is-active --quiet "$app"; then
+  local response expected=200
+  if [[ $app == immich-reversegeo ]] && grep -Eq '^[[:space:]]*REVERSEGEO_AUTH_' "$env_file" &&
+    ! grep -Eiq '^REVERSEGEO_AUTH_ENABLED=false$' "$env_file"; then
+    expected=401
+  fi
+  if systemctl restart "$app" && response=$(curl --noproxy '*' -s --max-time 3 --retry 10 \
+    --retry-connrefused --retry-delay 1 --retry-max-time 30 "$url" -o /dev/null -w '%{http_code}:%header{www-authenticate}') &&
+    { [[ $app == immich-tools && $response == [23]??:* ]] ||
+      [[ $app == immich-reversegeo && $expected == 200 && $response == 200:* ]] ||
+      [[ $expected == 401 && $response == '401:Basic realm="ReverseGeo"'* ]]; } &&
+    systemctl is-active --quiet "$app"; then
     rm -f "$tmp.original"
   else
     mv -T "$tmp.original" "$env_file"

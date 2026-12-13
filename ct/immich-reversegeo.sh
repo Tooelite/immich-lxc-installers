@@ -90,12 +90,110 @@ immich_check_fork() {
 
 immich_check_fork || exit 1
 
-reversegeo_ready() {
-  systemctl is-active --quiet "$APP" &&
-    curl --noproxy '*' -fs --max-time 3 --retry 10 --retry-connrefused --retry-delay 1 \
-      --retry-max-time 30 "$1/" -o /dev/null &&
-    systemctl is-active --quiet "$APP"
+# The hook lives outside the runtime directories exchanged during updates.
+reversegeo_hook_current() {
+  local lib=/usr/local/lib/immich-reversegeo/ReverseGeoAuth.dll
+  local drop=/etc/systemd/system/immich-reversegeo.service.d/auth.conf
+  [[ -f $lib && -f $drop ]] &&
+    printf '%s  %s\n' "$1" "$lib" | sha256sum --check --status &&
+    grep -Fxq "Environment=DOTNET_STARTUP_HOOKS=$lib" "$drop"
 }
+
+# Feed setup via stdin, including across pct exec. Never put secrets in argv.
+reversegeo_input() (
+  set +x
+  local choice user password repeat
+  if [[ $1 == preserve ]]; then
+    echo preserve
+    exit 0
+  fi
+  echo "Basic Auth requires an encrypted connection to protect credentials in transit." >&2
+  read -r -p "Protect the ReverseGeo web interface? [Y/n] " choice </dev/tty || exit 1
+  case ${choice,,} in
+    n|no) echo false; exit 0 ;;
+    y|yes|'') ;;
+    *) exit 1 ;;
+  esac
+  read -r -p "Username [admin]: " user </dev/tty || exit 1
+  user=${user:-admin}
+  [[ $user =~ ^[a-zA-Z0-9._-]{1,64}$ ]] || { echo "Invalid username." >&2; exit 1; }
+  IFS= read -rs -p "Password: " password </dev/tty || exit 1
+  echo >&2
+  IFS= read -rs -p "Confirm password: " repeat </dev/tty || exit 1
+  echo >&2
+  [[ -n $password && $password == "$repeat" ]] || { echo "Empty or mismatched password." >&2; exit 1; }
+  printf 'true\n%s\n%s\n' "$user" "$password"
+)
+
+reversegeo_setup() {
+  set +x
+  local origin=$1 digest=$2 app=immich-reversegeo mode user hash tmp
+  local env=/etc/$app/service.env lib=/usr/local/lib/$app/ReverseGeoAuth.dll
+  local drop=/etc/systemd/system/$app.service.d/auth.conf
+  [[ -f $env && ! -L $env && -s $env ]]
+  if grep -Eq '^[[:space:]]*DOTNET_STARTUP_HOOKS=' "$env"; then
+    echo "Remove the conflicting DOTNET_STARTUP_HOOKS override from service.env." >&2
+    exit 1
+  fi
+  IFS= read -r mode
+  install -d -m 0755 "${lib%/*}" "${drop%/*}"
+  tmp=$(mktemp "${lib%/*}/.auth.XXXXXX")
+  trap 'rm -f -- "$tmp"' EXIT
+  curl -fsSL --retry 3 "${origin%/}/misc/$app/ReverseGeoAuth.dll" -o "$tmp"
+  printf '%s  %s\n' "$digest" "$tmp" | sha256sum --check --status
+  chmod 0644 "$tmp"
+  mv -T "$tmp" "$lib"
+  if [[ $mode != preserve ]]; then
+    # Initialize once. Never replace even partial or disabled auth settings.
+    if grep -Eq '^[[:space:]]*REVERSEGEO_AUTH_' "$env"; then
+      echo "Existing auth configuration found. Refusing to replace it." >&2
+      exit 1
+    else
+      [[ $? == 1 ]]
+    fi
+    tmp=$(mktemp "${env%/*}/.auth.XXXXXX")
+    cat "$env" >"$tmp"
+    case $mode in
+      true)
+        IFS= read -r user
+        [[ $user =~ ^[a-zA-Z0-9._-]{1,64}$ ]]
+        hash=$(dotnet exec --runtimeconfig "/opt/$app/ImmichReverseGeo.Web.runtimeconfig.json" "$lib")
+        [[ $hash =~ ^[A-F0-9]{96}$ ]]
+        printf '\nREVERSEGEO_AUTH_ENABLED=true\nREVERSEGEO_AUTH_USER=%s\nREVERSEGEO_AUTH_HASH=%s\n' "$user" "$hash" >>"$tmp"
+        ;;
+      false) printf '\nREVERSEGEO_AUTH_ENABLED=false\n' >>"$tmp" ;;
+      *) exit 1 ;;
+    esac
+    mv -T "$tmp" "$env"
+  fi
+  tmp=$(mktemp "${drop%/*}/.auth.XXXXXX")
+  printf '[Service]\nEnvironment=DOTNET_STARTUP_HOOKS=%s\n' "$lib" >"$tmp"
+  chmod 0644 "$tmp"
+  mv -T "$tmp" "$drop"
+  systemctl daemon-reload
+
+  trap - EXIT
+  systemctl enable -q "$app"
+  systemctl restart "$app"
+}
+
+reversegeo_ready() {
+  local env=/etc/immich-reversegeo/service.env response expected=200
+  if grep -Eq '^[[:space:]]*REVERSEGEO_AUTH_' "$env" &&
+    ! grep -Eiq '^REVERSEGEO_AUTH_ENABLED=false$' "$env"; then
+    expected=401
+  fi
+  response=$(curl --noproxy '*' -s --max-time 3 --retry 10 --retry-connrefused --retry-delay 1 \
+    --retry-max-time 30 "$1/" -o /dev/null -w '%{http_code}:%header{www-authenticate}') || return 1
+  if [[ $expected == 401 ]]; then
+    [[ $response == '401:Basic realm="ReverseGeo"'* ]] || return 1
+  else
+    [[ $response == 200:* ]] || return 1
+  fi
+  systemctl is-active --quiet immich-reversegeo
+}
+
+auth_digest=a7043922f7671ba1ead50102cd155ae2ee5ce3587461547d7e69124bf998d901
 
 function update_script() {
   header_info
@@ -127,17 +225,39 @@ function update_script() {
   fi
   check_for_gh_release "$APP" "$repo" "$release" "only reviewed ReverseGeo packages are enabled" || rc=$?
   if ((rc != 0)); then
-    [[ $rc == 1 && "$current" == "${release#v}" && ! -e "$HOME/.$APP.pending" ]] && exit 0
-    msg_error "Release check failed or the installed version differs from the Core record."
-    exit 1
+    if [[ $rc == 1 && "$current" == "${release#v}" && ! -e "$HOME/.$APP.pending" ]]; then
+      if reversegeo_hook_current "$auth_digest"; then
+        exit 0
+      fi
+    else
+      msg_error "Release check failed or the installed version differs from the Core record."
+      exit 1
+    fi
   fi
 
   # A single HTTP binding, as configured by the installer. Never source service.env as root.
   url=$(sed -n 's/^ASPNETCORE_URLS=//p' "/etc/$APP/service.env")
   url=${url/http:\/\/0.0.0.0:/http:\/\/127.0.0.1:}
-  if [[ ! "$url" =~ ^http://(localhost|[0-9.]+):[0-9]+$ ]] || ! reversegeo_ready "$url"; then
+  if [[ ! "$url" =~ ^http://(localhost|[0-9.]+):[0-9]+$ ]]; then
     msg_error "Check the running service and its HTTP address in /etc/$APP/service.env."
     exit 1
+  fi
+  if ! reversegeo_hook_current "$auth_digest"; then
+    local mode=init
+    if grep -Eq '^[[:space:]]*REVERSEGEO_AUTH_' "/etc/$APP/service.env"; then
+      mode=preserve
+    fi
+    prompt_confirm "Install the web authentication hook and restart idle ReverseGeo?" "n" || exit 1
+    reversegeo_input "$mode" | bash -euo pipefail -c "$(declare -f reversegeo_setup)
+      reversegeo_setup \"\$@\"" _ "$COMMUNITY_SCRIPTS_URL" "$auth_digest" || exit 1
+  fi
+  if ! reversegeo_ready "$url"; then
+    msg_error "Check the ReverseGeo service and authentication settings."
+    exit 1
+  fi
+  if ((rc == 1)); then
+    msg_ok "ReverseGeo web authentication hook installed."
+    exit 0
   fi
   check_container_storage
   msg_info "Preparing ReverseGeo $release"
@@ -195,6 +315,11 @@ start
 build_container
 description
 
+# First start happens only after the access decision, before database setup.
+reversegeo_input init | pct exec "$CTID" -- bash -euo pipefail -c "$(declare -f reversegeo_setup reversegeo_ready)
+  reversegeo_setup \"\$@\"
+  reversegeo_ready \"\$(sed -n 's/^ASPNETCORE_URLS=//p' /etc/immich-reversegeo/service.env)\"" \
+  _ "$COMMUNITY_SCRIPTS_URL" "$auth_digest" || { msg_error "ReverseGeo setup failed. Check the LXC service."; exit 1; }
 msg_ok "Immich ReverseGeo installation completed."
 ui_url=$(pct exec "$CTID" -- sed -n 's/^ASPNETCORE_URLS=//p' /etc/immich-reversegeo/service.env) || ui_url=""
 if [[ "$ui_url" == "http://127.0.0.1:8080" ]]; then
