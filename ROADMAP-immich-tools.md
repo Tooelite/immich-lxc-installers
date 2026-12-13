@@ -4,7 +4,7 @@
 
 - Repository: Tooelite/immich-lxc-installers.
 - Integration branch: `main`; merge completed increments promptly.
-- Independent unprivileged LXC; no Docker; unchanged upstream Community Scripts Core pinned to a specific commit shared by both installers. Advance only through manual review and compatibility testing; see [Core maintenance](README.md#community-scripts-core-maintenance).
+- Independent unprivileged LXC; no Docker; unchanged upstream Community Scripts Core pinned to a specific commit shared by all three installers. Advance only through manual review and compatibility testing; see [Core maintenance](README.md#community-scripts-core-maintenance).
 - Application baseline: Immich Power Tools v0.26.0; verify target Immich compatibility.
 - New paths: `ct/immich-tools.sh`, `install/immich-tools-install.sh`.
 - Existing Immich application build and patches remain unchanged.
@@ -79,15 +79,15 @@
 
 - [x] IPT-013 Verify installer and updater repository origin.
   - Requires: IPT-003.
-  - Done: Canonical installer and update URLs verified, both installers use the same deliberately maintained Core pin, generated updaters retain/refresh it, and both perform the fork freshness check before installation/update; a cancelled application update must not leave the stored Core pin stale or floating; no broken references.
+  - Done: Canonical installer and update URLs verified, all three installers use the same deliberately maintained Core pin, generated updaters retain/refresh it, and all three perform the fork freshness check before installation/update; a cancelled application update must not leave the stored Core pin stale or floating; no broken references.
   - Evidence: `48df7a1`, `1e83046`, `783edbf`, `8795b77`.
 - [x] IPT-014 Review RC1 installer diff and install command.
   - Requires: IPT-008, IPT-010, IPT-013, IPT-016, IPT-017.
   - Done: Existing Immich build and patches unchanged; main-origin installer/update verified; minimal usage instructions.
   - Review: Installer diff, both Tools scripts' Bash syntax and release-check return codes verified. Existing Immich install script and patches unchanged. IPT-012 is deferred until the next application release.
-- [ ] IPT-015 Release RC1 after approval.
+- [x] IPT-015 Release RC1 after approval.
   - Requires: IPT-014.
-  - Status: RC1 approved; tag `immich-tools-v0.1.0-rc1` pending.
+  - Published [Immich Tools v0.1.0-rc1](https://github.com/Tooelite/immich-lxc-installers/releases/tag/immich-tools-v0.1.0-rc1).
 
 ## Optional - Reverse proxy (not an RC1 release blocker)
 

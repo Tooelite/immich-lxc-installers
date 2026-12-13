@@ -7,7 +7,7 @@ msg_warn() { printf 'warning: %s\n' "$*" >&2; }
 msg_ok() { printf '%s\n' "$*"; }
 msg_info() { :; }
 SSHFS_HOST=storage SSHFS_USER=reader SSHFS_PATH=/photos SSHFS_MOUNT=/mnt/immich-library
-entry="reader@storage:/photos /mnt/immich-library fuse.sshfs ro,_netdev,nofail,allow_other,IdentityFile=/root/.ssh/id_ed25519_immich,IdentitiesOnly=yes,BatchMode=yes,StrictHostKeyChecking=yes,ConnectTimeout=10 0 0"
+entry="reader@storage:/photos /mnt/immich-library fuse.sshfs ro,_netdev,x-systemd.after=networking.service,allow_other,IdentityFile=/root/.ssh/id_ed25519_immich,IdentitiesOnly=yes,BatchMode=yes,StrictHostKeyChecking=yes,ConnectTimeout=10 0 0"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export work

@@ -67,7 +67,7 @@ cat "$(command -v update)"
 
 The script URL should point to `https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main`.
 
-Both installers use a fixed Community Scripts Core commit (including `misc/update.sh`). The pin is a maintenance precaution and is advanced only by deliberate review and testing of upstream changes. See [Core maintenance](../../README.md#community-scripts-core-maintenance).
+All three installers use a fixed Community Scripts Core commit (including `misc/update.sh`). The pin is a maintenance precaution and is advanced only by deliberate review and testing of upstream changes. See [Core maintenance](../../README.md#community-scripts-core-maintenance).
 
 **Existing containers:** if `/usr/bin/update` still points to Core `main`, invoke the fork script directly once inside this LXC to refresh the generated updater without running the unpinned helper. This is a normal update invocation (it may install a new application release). Select **Update Immich** if the Immich actions menu appears.
 

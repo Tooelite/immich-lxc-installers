@@ -200,7 +200,7 @@ Before an actual version upgrade, make a Proxmox backup of the Tools LXC, includ
 
 Installation and updates compare the installer fork against Community Scripts. If the fork is behind or the comparison fails, proceeding with the current fork requires explicit confirmation (default no). No automatic fork synchronization takes place. Unlike the patched Immich LXC, Immich Tools follows upstream application releases through the Core release helpers; installer and Core maintenance remain deliberately reviewed. See [maintenance policy](../../AGENTS.md).
 
-Both installers use a fixed Community Scripts Core commit (including `misc/update.sh`). The pin is a maintenance precaution and is advanced only by deliberate review and testing of upstream changes. See [Core maintenance](../../README.md#community-scripts-core-maintenance).
+All three installers use a fixed Community Scripts Core commit (including `misc/update.sh`). The pin is a maintenance precaution and is advanced only by deliberate review and testing of upstream changes. See [Core maintenance](../../README.md#community-scripts-core-maintenance).
 
 **Existing containers:** if `/usr/bin/update` still points to Core `main`, invoke the fork script directly once inside this LXC to refresh the generated updater without running the unpinned helper. This is a normal update invocation (it may install a new application release).
 
