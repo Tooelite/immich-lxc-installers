@@ -42,7 +42,7 @@ curl -fsSLo /tmp/immich-reversegeo-ct.sh https://raw.githubusercontent.com/Tooel
   bash /tmp/immich-reversegeo-ct.sh
 ```
 
-Choose an unused container ID and a static private IPv4 address or a DHCP reservation. Open the URL printed at completion from a workstation on the same LAN. To check the service from the LXC console:
+Choose an unused container ID and a static private IPv4 address or a DHCP reservation. After provisioning, choose whether to [connect to Immich](#connect-to-immich). Open the URL printed at completion from a workstation on the same LAN. To check the service from the LXC console:
 
 ```bash
 systemctl status immich-reversegeo --no-pager
@@ -65,7 +65,22 @@ For earlier loopback installations or an address change, set `ASPNETCORE_URLS=ht
 
 ## Connect to Immich
 
-ReverseGeo uses PostgreSQL directly. No Immich API key is required. Back up the database and use a disposable copy for testing. Disable **Settings → Schedule** in ReverseGeo and save before connecting. Replace both example IP addresses below.
+ReverseGeo uses PostgreSQL directly. No Immich API key is required. Back up the database and use a disposable copy for testing. Restrict access to port 8080 before connecting. Anyone with UI access can trigger changes to location data.
+
+### Automatic connection during installation
+
+1. Choose **Yes** at **Connect to an existing Immich LXC on this node?** and enter the Immich container ID. **No** skips setup.
+2. Check both container IDs and the detected address. Confirm only if the existing Immich database permissions are appropriate for ReverseGeo. The Immich account may have PostgreSQL superuser privileges.
+
+This option requires two running native LXCs on the same Proxmox node with private IPv4 addresses on `eth0`. PostgreSQL must already accept connections from the ReverseGeo LXC for the Immich account. The installer leaves database roles, access rules and listeners untouched.
+
+The installer reads `DB_USERNAME`, `DB_PASSWORD`, `DB_DATABASE_NAME` and the optional `DB_PORT` (default 5432) from the Immich LXC's `/opt/immich/.env`. It uses that LXC's IPv4 address as `DB_HOSTNAME`. It installs the PostgreSQL client if needed and checks login and read access from ReverseGeo before saving `/etc/immich-reversegeo/service.env` (root, mode `0600`). Scheduling starts disabled. Review the dashboard before enabling it.
+
+Use manual setup if access fails, the database is external or you want a separate account. Updates preserve the saved connection. After a password or IP change, update `service.env` and restart the service.
+
+### Manual connection
+
+Disable **Settings → Schedule** in ReverseGeo and save before connecting. Replace both example IP addresses below.
 
 1. **PostgreSQL host** — Keep localhost and add the private server IP to `listen_addresses` if needed. Allow the ReverseGeo IP in the firewall and [pg_hba.conf](https://www.postgresql.org/docs/current/auth-pg-hba-conf.html). Start with a dedicated role that can read `asset` and `asset_exif`.
 
