@@ -69,8 +69,8 @@
   - Evidence: `1e83046`; existing Core release helpers with staging target; active service stopped only after successful build, previous runtime retained. Live update/recovery pending IPT-012.
 - [ ] IPT-012 Verify restart, update and recovery.
   - Requires: IPT-010, IPT-011.
-  - Done: Service survives restart; update retains data; previous working state recoverable.
-  - Remaining: Application-version upgrade and backup restoration (post-RC1).
+  - Acceptance criteria: The service survives restart, the upgrade preserves configuration and SQLite data, and restoring the pre-update LXC backup recovers a working installation.
+  - Pending at the next upstream release: verify the version upgrade and backup restoration.
 
 ## RC1
 
@@ -100,10 +100,7 @@
 
 - [ ] IPT-019 Verify the optional same-node CTID setup, deferred instructions, existing PostgreSQL access and rollback of a newly added client rule on Proxmox.
 
-- IPT-012: Verify application-version upgrade and backup restoration at the next upstream release.
-
 ## Tracking
 
 - Mark complete only after the stated acceptance criterion is met; add commit SHA or concise verification result. Review each installer change against existing Core/addon mechanisms; remove unnecessary deviations.
-- Next task: publish RC1 tag.
 - Integrate completed increments into main; remove merged feature branches.
