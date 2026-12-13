@@ -133,5 +133,14 @@ description
 
 msg_ok "Completed successfully!\n"
 echo -e "${CREATING}${GN}${APP} setup has been successfully initialized!${CL}"
-echo -e "${INFO}${YW}Configure the remote Immich connection in /opt/immich-tools_data/.env inside the LXC.${CL}"
+if command -v pveversion >/dev/null; then
+  db_mode=interactive
+  if is_unattended; then db_mode=unattended; fi
+  if db_setup=$(_cs_fetch_text "misc/immich-db.sh") && [[ -n $db_setup ]]; then
+    bash -c "$db_setup" immich-db "$APP" "$CTID" "$COMMUNITY_SCRIPTS_URL" "$db_mode" ||
+      msg_warn "Check the database setup instructions in docs/$APP/README.md."
+  else
+    msg_warn "Could not load database setup. See docs/$APP/README.md."
+  fi
+fi
 echo -e "${GATEWAY}${BGN}http://${IP}:8001${CL}"

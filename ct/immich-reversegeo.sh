@@ -191,98 +191,6 @@ function update_script() {
   exit 1
 }
 
-# Run inside the new LXC. Only the selected database settings arrive on stdin.
-reversegeo_import_db() {
-  set +x
-  set -euo pipefail
-  local env_file=/etc/immich-reversegeo/service.env config=/var/lib/immich-reversegeo/config/settings.json
-  local tmp key line
-  exec 9>/run/immich-reversegeo.lock
-  flock -n 9 || return 1
-  if grep -q '^DB_' "$env_file"; then
-    echo "Database configuration already exists. Review service.env manually." >&2
-    return 1
-  fi
-  tmp=$(mktemp "$env_file.XXXXXX")
-  trap "rm -f -- '$tmp'" EXIT
-  sed '/^# DB_/d' "$env_file" > "$tmp"
-  printf 'DB_HOSTNAME=%s\n' "$1" >> "$tmp"
-  while IFS= read -r line; do
-    case "$line" in
-      DB_USERNAME=* | DB_PASSWORD=* | DB_DATABASE_NAME=* | DB_PORT=*) printf '%s\n' "$line" >> "$tmp" ;;
-      END) break ;;
-      *) return 1 ;;
-    esac
-  done
-  [[ "$line" == END ]] || return 1
-  grep -q '^DB_PORT=' "$tmp" || echo 'DB_PORT=5432' >> "$tmp"
-  for key in DB_USERNAME DB_PASSWORD DB_DATABASE_NAME DB_PORT; do
-    [[ $(grep -c "^$key=" "$tmp") == 1 ]] || return 1
-  done
-
-  if ! command -v psql >/dev/null; then
-    apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends postgresql-client
-  fi
-  # Let systemd parse the file exactly as it will for the service.
-  systemd-run --quiet --wait --pipe --collect --expand-environment=no \
-    -p User=immich-reversegeo -p "EnvironmentFile=$tmp" \
-    bash -ec '
-      : "${DB_USERNAME:?}" "${DB_DATABASE_NAME:?}" "${DB_PASSWORD:?}"
-      [[ "$DB_PORT" =~ ^[0-9]{1,5}$ && "$DB_DATABASE_NAME" =~ ^[a-zA-Z0-9_.-]+$ ]]
-      export PGPASSWORD="$DB_PASSWORD" PGCONNECT_TIMEOUT=5
-      exec psql -Xqw -h "$DB_HOSTNAME" -p "$DB_PORT" -U "$DB_USERNAME" -d "$DB_DATABASE_NAME" \
-        -c "SELECT 1 FROM public.asset a JOIN public.asset_exif e ON e.\"assetId\" = a.id LIMIT 0"
-    ' >/dev/null
-
-  # A fresh v0.1.0 instance schedules processing by default.
-  if [[ ! -e "$config" ]]; then
-    runuser -u immich-reversegeo -- bash -c 'set -C; echo "{\"schedule\":{\"enabled\":false}}" > "$1"' _ "$config"
-  fi
-  runuser -u immich-reversegeo -- jq -e '.schedule.enabled == false' "$config" >/dev/null || {
-    echo "Disable Schedule in ReverseGeo before connecting." >&2
-    return 1
-  }
-
-  ln "$env_file" "$tmp.original"
-  if ! mv "$tmp" "$env_file"; then
-    rm -f "$tmp.original"
-    return 1
-  fi
-  if systemctl restart immich-reversegeo && reversegeo_ready "$2"; then
-    rm -f "$tmp.original"
-  else
-    mv "$tmp.original" "$env_file"
-    systemctl restart immich-reversegeo
-    return 1
-  fi
-}
-
-reversegeo_connect() {
-  local source_id db_host
-  source_id=$(prompt_input "Existing Immich LXC ID on this node:" "" 60)
-  if [[ ! "$source_id" =~ ^[1-9][0-9]{2,8}$ || "$source_id" == "$CTID" ]] ||
-    ! pct exec "$source_id" -- systemctl is-active --quiet immich-web; then
-    msg_warn "Expected a running native Immich LXC on this node."
-    return 1
-  fi
-  db_host=$(pct exec "$source_id" -- ip -4 -o addr show dev eth0 | awk -F '[ /]+' 'NR == 1 {print $4}') || return 1
-  if [[ ! "$db_host" =~ ^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)[0-9.]+$ ]] ||
-    ! pct exec "$source_id" -- grep -Fxq -e DB_HOSTNAME=127.0.0.1 -e DB_HOSTNAME=localhost \
-      -e "DB_HOSTNAME=$db_host" /opt/immich/.env; then
-    msg_warn "Expected local PostgreSQL and a private IPv4 address on the Immich LXC."
-    return 1
-  fi
-
-  msg_warn "The Immich login may be a PostgreSQL superuser. ReverseGeo has no web login."
-  prompt_confirm "Is UI access restricted and should CT $CTID use the database login from CT $source_id ($db_host)?" "n" || return 0
-  { pct exec "$source_id" -- grep -E '^DB_(USERNAME|PASSWORD|DATABASE_NAME|PORT)=' /opt/immich/.env && echo END; } |
-    pct exec "$CTID" -- bash -c "$(declare -f reversegeo_ready reversegeo_import_db)
-      APP=immich-reversegeo
-      reversegeo_import_db \"\$@\"" _ "$db_host" "$ui_url" || return 1
-  msg_ok "Immich database connection verified. Automatic processing is disabled."
-}
-
 start
 build_container
 description
@@ -292,8 +200,15 @@ ui_url=$(pct exec "$CTID" -- sed -n 's/^ASPNETCORE_URLS=//p' /etc/immich-reverse
 if [[ "$ui_url" == "http://127.0.0.1:8080" ]]; then
   msg_warn "Local access only. No private IPv4 address was available on eth0 during setup."
 elif [[ -n "${IP:-}" && "$ui_url" == "http://${IP}:8080" ]]; then
-  if command -v pveversion >/dev/null && prompt_confirm "Connect to an existing Immich LXC on this node?" "n"; then
-    reversegeo_connect || msg_warn "Automatic setup failed. Check PostgreSQL access and follow the manual connection guide."
+  if command -v pveversion >/dev/null; then
+    db_mode=interactive
+    if is_unattended; then db_mode=unattended; fi
+    if db_setup=$(_cs_fetch_text "misc/immich-db.sh") && [[ -n $db_setup ]]; then
+      bash -c "$db_setup" immich-db "$APP" "$CTID" "$COMMUNITY_SCRIPTS_URL" "$db_mode" ||
+        msg_warn "Check the database setup instructions in docs/$APP/README.md."
+    else
+      msg_warn "Could not load database setup. See docs/$APP/README.md."
+    fi
   fi
   echo -e "${GATEWAY}${BGN}http://${IP}:8080${CL}"
 else

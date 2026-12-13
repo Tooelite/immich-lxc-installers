@@ -54,7 +54,7 @@
 
 - [x] IPT-009 Configure PostgreSQL connectivity to existing Immich.
   - Requires: IPT-004, IPT-008.
-  - Done: Remote PostgreSQL access works using the existing Immich credentials, following the upstream addon. No new role or grants required; no automatic changes to Immich LXC.
+  - Done: Remote PostgreSQL access works using the existing Immich credentials, following the upstream addon. No new role or grants required; the manual setup used existing PostgreSQL access.
   - Status: Completed.
 - [x] IPT-010 Verify application integration.
   - Requires: IPT-009.
@@ -97,6 +97,8 @@
   - [Optional HTTPS with Caddy](docs/immich-tools/README.md#optional-https-with-caddy) covers DNS, CA trust, application URLs and browser session checks. Manual configuration only. No installer dependency.
 
 ## Follow-up
+
+- [ ] IPT-019 Verify the optional same-node CTID setup, deferred instructions, existing PostgreSQL access and rollback of a newly added client rule on Proxmox.
 
 - IPT-012: Verify application-version upgrade and backup restoration at the next upstream release.
 

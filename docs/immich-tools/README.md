@@ -45,6 +45,30 @@ Run on the Proxmox VE host:
 bash -c "$(curl -fsSL https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main/ct/immich-tools.sh)"
 ```
 
+### Automatic connection during installation
+
+An existing Immich instance is required. For automatic setup, use two running native LXCs on the same Proxmox node with stable private IPv4 addresses on `eth0`. PostgreSQL must already listen on the Immich LAN address. Restrict access to the client UI before connecting. The existing Immich account may have PostgreSQL superuser privileges.
+
+1. Enter the Immich LXC ID after provisioning. Verify both IDs and addresses before confirming.
+2. The installer reads the database settings from `/opt/immich/.env` and checks access from the new LXC using the PostgreSQL client, installing it if needed. If PostgreSQL reports a missing HBA entry, the installer appends a SCRAM rule for the existing database, user and client IP (`/32`), validates the file, reloads PostgreSQL and retries. A failed retry removes the newly added rule.
+3. Leave the ID blank or decline to defer setup. The console prints a retry command for Proxmox and a separate command for the Immich LXC to grant access only. Updates skip this step.
+
+The installer sets `IMMICH_URL` to the Immich LXC's HTTP address on port 2283. Use manual setup for a different URL or external database.
+
+To retry on the Proxmox host, replace `101` with the **Tools** LXC ID. The helper prompts for the Immich ID.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main/misc/immich-db.sh -o /root/immich-db.sh &&
+  bash /root/immich-db.sh immich-tools 101
+```
+
+If the client already has credentials and only the rule is missing, run this inside the **Immich LXC** with the client's actual IPv4 address:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/Tooelite/immich-lxc-installers/main/misc/immich-db.sh -o /root/immich-db.sh &&
+  bash /root/immich-db.sh --allow 192.168.1.11
+```
+
 ### PostgreSQL access from a separate LXC
 
 An existing native Immich LXC may have PostgreSQL listening only on `localhost`, with `pg_hba.conf` allowing only local connections. Immich Power Tools requires both the Immich HTTP API (normally port 2283) and direct PostgreSQL access (normally port 5432).
@@ -56,8 +80,6 @@ Before configuring the Tools LXC, check the existing Immich database server:
 - Add a narrowly scoped `pg_hba.conf` entry for the Tools LXC's source IP (/32 for IPv4), the Immich database and the existing Immich database user, using SCRAM-SHA-256 where supported. Reload PostgreSQL after HBA changes. Allow the corresponding connection through any active firewall.
 - Reuse the existing Immich database credentials from `/opt/immich/.env`, as the upstream Community Scripts addon does. No new database role or grants are required for this setup. Restrict network access to the Tools LXC; the existing database account may have elevated privileges.
 - In the Tools configuration, use the reachable database server address for `DB_HOST`, not the Immich server's local loopback address.
-
-The installer does not modify the existing Immich server or its database configuration.
 
 ### Configure Immich Tools
 
@@ -76,47 +98,7 @@ systemctl is-active immich-tools
 curl -fsS http://127.0.0.1:8001/api/health
 ```
 
-#### Copy configuration from an existing Immich LXC
-
-If both containers are on the same Proxmox host, you can configure Immich Tools directly from the host without displaying or manually copying the database password.
-
-Example: Immich CT `100`, Immich Tools CT `101`, Immich IP `192.168.1.10`. Replace these example values with your own. Adjust the ports, database username, database name and external URL if your Immich setup differs. PostgreSQL network access must already be configured as described above.
-
-Run on the Proxmox VE host:
-
-```bash
-pct exec 100 -- grep '^DB_PASSWORD=' /opt/immich/.env |
-pct exec 101 -- bash -c '
-IFS= read -r pw
-[[ "$pw" == DB_PASSWORD=?* ]] || exit 1
-
-# Escape special characters for the sed replacement.
-pw=$(printf "%s" "$pw" | sed "s/[\\\\&|]/\\\\&/g")
-
-sed -i \
-  -e "s|^IMMICH_URL=.*|IMMICH_URL=http://192.168.1.10:2283|" \
-  -e "s|^EXTERNAL_IMMICH_URL=.*|EXTERNAL_IMMICH_URL=http://192.168.1.10:2283|" \
-  -e "s|^IMMICH_API_KEY=.*|IMMICH_API_KEY=|" \
-  -e "s|^DB_HOST=.*|DB_HOST=192.168.1.10|" \
-  -e "s|^DB_PORT=.*|DB_PORT=5432|" \
-  -e "s|^DB_USERNAME=.*|DB_USERNAME=immich|" \
-  -e "s|^DB_PASSWORD=.*|$pw|" \
-  -e "s|^DB_DATABASE_NAME=.*|DB_DATABASE_NAME=immich|" \
-  /opt/immich-tools_data/.env &&
-systemctl restart immich-tools
-'
-```
-
-This updates only the connection settings in the Tools LXC and leaves the existing Immich credentials and other Tools settings unchanged. The password is not printed. The example uses Immich account login (empty `IMMICH_API_KEY`).
-
-Check the service from the Proxmox host (adjust the Tools CT ID):
-
-```bash
-pct exec 101 -- systemctl status immich-tools --no-pager
-pct exec 101 -- curl -fsS http://127.0.0.1:8001/api/health
-```
-
-Open `http://<LXC-IP>:8001`. The health endpoint checks the web service, not database or login functionality. The installer does not change the existing Immich server.
+Open `http://<LXC-IP>:8001`. The health endpoint checks the web service. Verify login separately.
 
 ### Optional HTTPS with Caddy
 
