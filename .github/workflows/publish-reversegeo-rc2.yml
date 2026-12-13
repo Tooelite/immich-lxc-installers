@@ -1,0 +1,36 @@
+name: Publish Immich ReverseGeo RC2
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-reversegeo-rc2.yml']
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'Tooelite/immich-lxc-installers' && github.event.before == 'aa9e5bcab9b5fbcf5a2d709f558e231ffed0a76c'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Create the RC2 prerelease at the reviewed commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create immich-reversegeo-v0.1.0-rc2 --repo Tooelite/immich-lxc-installers --target aa9e5bcab9b5fbcf5a2d709f558e231ffed0a76c --prerelease --latest=false --title 'Immich ReverseGeo v0.1.0-rc2' --notes-file - <<'NOTES'
+          Optional web login for the Immich ReverseGeo LXC installer. The application remains at upstream v0.1.0.
+          
+          ### Existing installations
+          
+          Disable built-in Reverse Geocoding in Immich, pause scheduled jobs and wait until ReverseGeo is idle. Run `update` as root inside the ReverseGeo LXC. Confirm installation of the hook and service restart. No reinstall or upstream version change is required.
+          
+          - Previously open installations stay open when you press Enter at the login prompt. Choose **y** to set credentials.
+          - Existing credentials and the enabled flag survive application upgrades and rollback.
+          - Set `REVERSEGEO_AUTH_ENABLED=false` in `/etc/immich-reversegeo/service.env` and restart the service to temporarily allow anonymous access.
+          
+          ### New installations
+          
+          The web login prompt defaults to **yes**. Basic Auth protects the UI, API and Blazor connections. Use HTTPS or an encrypted tunnel to protect credentials in transit.
+          
+          The hook was tested with the original release package. Full Proxmox LXC upgrade validation is pending.
+          
+          [Installation and upgrade instructions](https://github.com/Tooelite/immich-lxc-installers/blob/immich-reversegeo-v0.1.0-rc2/docs/immich-reversegeo/README.md#updates)
+          NOTES
