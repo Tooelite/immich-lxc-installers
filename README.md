@@ -8,6 +8,8 @@ Native Proxmox VE installers based on [Community Scripts](https://github.com/com
 [![OS: Debian 13](.github/assets/badges/os-debian.svg)](https://www.debian.org/releases/trixie/)
 [![Core: Pinned](.github/assets/badges/core-pinned.svg)](#community-scripts-core-maintenance)
 
+![A home server beside a photo gallery featuring the Danish coast, Nyhavn and the beach huts of Løkken](.github/assets/immich-lxc-banner.webp)
+
 | Installer | Documentation |
 | --- | --- |
 | Immich - asset protection and optional read-only SSHFS (RC1) | [Immich](docs/immich/README.md) |
