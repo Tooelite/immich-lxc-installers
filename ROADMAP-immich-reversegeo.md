@@ -37,6 +37,7 @@ Requires IRG-005 and IRG-008.
 
 - [ ] IRG-009 Verify connectivity to a separate Immich database, then exercise a preview and a selected write on disposable data. Verify which fields change and how to recover them. Keep database-role creation and changes to Immich settings out of installer provisioning.
 - [ ] IRG-010 PostgreSQL setup, scheduling and optional Caddy HTTPS are documented. v0.1.0 uses direct PostgreSQL access. Verify connection permissions and document dataset storage requirements before release.
+- [ ] IRG-014 Evaluate password protection before access to the ReverseGeo web UI. Version 0.1.0 has no built-in sign-in. Check that unauthenticated users cannot open the dashboard or deep links, trigger processing or reset location data, including through direct access to port 8080. Evaluate encrypted credential transport and document the recommended approach and trade-offs.
 
 ## M3 - Update and release readiness
 
@@ -68,6 +69,7 @@ The shared manual, agent-assisted maintenance cycle applies to this installer. N
 
 ## Change log
 
+- v0.13 - Added evaluation of password protection for the web UI (IRG-014).
 - v0.12 - Prepared installer v0.1.0-rc1 for LXC and database integration testing.
 
 - v0.11 - Implemented staged updates for the approved release with HTTP startup verification and runtime recovery. Added the production geodata path and documented PostgreSQL and optional HTTPS configuration.
