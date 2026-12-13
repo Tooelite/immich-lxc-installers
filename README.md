@@ -4,7 +4,7 @@ Native Proxmox VE installers based on [Community Scripts](https://github.com/com
 
 | Installer | Documentation |
 | --- | --- |
-| Immich - asset protection and optional read-only SSHFS | [Immich](docs/immich/README.md) |
+| Immich - asset protection and optional read-only SSHFS (RC2) | [Immich](docs/immich/README.md) |
 | Immich Tools - standalone Immich Power Tools (RC1) | [Immich Tools](docs/immich-tools/README.md) |
 | Immich ReverseGeo - standalone Proxmox LXC (installer preview) | [Installation](docs/immich-reversegeo/README.md) · [Roadmap](ROADMAP-immich-reversegeo.md) |
 

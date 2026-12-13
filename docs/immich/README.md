@@ -1,4 +1,4 @@
-# Immich Community Installer
+# Immich Community Installer (RC2)
 
 **Native Immich on Proxmox VE with protection against automatic asset removal and optional read-only SSHFS libraries.**
 
@@ -78,6 +78,12 @@ The resulting `COMMUNITY_SCRIPTS_CORE_URL` should point to the [currently pinned
 Installation and updates check whether the installer fork is behind Community Scripts. If it is behind or the check fails, continuing requires explicit confirmation. The installer does not synchronize the fork.
 
 For unprivileged Immich LXC installations, nesting must be enabled for Redis user namespacing. If the selected settings disable nesting, the installer asks to enable it or aborts before container creation.
+
+## Importing large external libraries
+
+Immich stores thumbnails and previews in its media directory, even when the originals are on SSHFS. By default, this directory is `/opt/immich/upload` on the LXC root disk. Check free space there before a large import. If memory is limited, reduce job concurrency in the administration settings.
+
+After an interrupted import, check **Administration → Jobs**. Let active and waiting jobs finish. If previews are still missing, verify that Immich can read the originals, then select **Missing** under **Generate Thumbnails**. If metadata extraction was interrupted too, run **Missing** for metadata extraction first. Check that the queue drains and that affected items display in the timeline.
 
 ## Optional SSHFS support
 
