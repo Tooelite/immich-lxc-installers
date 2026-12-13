@@ -1,6 +1,6 @@
 # Maintenance instructions for Immich LXC Installers
 
-Applies to Immich, Immich Tools and the Immich ReverseGeo installer preview. Read this file before changing any of these installers. The inherited `CONTRIBUTING.md` describes upstream contribution rules, not this fork's maintenance and release policy.
+Applies to Immich, Immich Tools and Immich ReverseGeo. Read this file before changing any of these installers. The inherited `CONTRIBUTING.md` describes upstream contribution rules, not this fork's maintenance and release policy.
 
 ## Scope and invariants
 
@@ -43,8 +43,12 @@ Perform an individual, manual maintenance review approximately monthly to keep d
 - Before recommending approval during the interim phase, check the exact native web ZIP and its checksum, source commit, bundled geodata, ASP.NET Core runtime and native dependencies. Check PostgreSQL read/write/reset behavior and minimum permissions against a disposable Immich database. Disable built-in Immich Reverse Geocoding before testing ReverseGeo processing.
 - Require the operator to confirm that built-in Immich Reverse Geocoding is disabled before installation and updates. Reuse the Core confirmation helper with a negative default. Keep the prerequisite manual and decline unattended runs.
 - For an approved release, update the tag and source commit together in `install/immich-reversegeo-install.sh` and `ct/immich-reversegeo.sh`. Pin the SHA-256 of the verified web ZIP in the CT script. Check against the GitHub asset digest and `SHA256SUMS`. Verify the downloaded attestation on the maintenance machine, e.g. `gh attestation verify immich-reversegeo-web.zip --repo immich-reversegeo/immich-reversegeo --signer-workflow immich-reversegeo/immich-reversegeo/.github/workflows/release.yml --source-digest "$commit" --bundle attestation.json --deny-self-hosted-runners`. Reject unexpected provenance or package contents. Update the app README and roadmap with the approved version and verification scope.
-- Keep the remote Immich setting check manual. During the preview require explicit confirmation of an idle worker and disconnected or verified compatible database before switching. Do not provision extra credentials for these checks.
+- Keep the remote Immich setting check manual. Before automatic release selection is enabled, require explicit confirmation of an idle worker and disconnected or verified compatible database before switching. Do not provision extra credentials for these checks.
 - Recheck Core's `singlefile` download, `_deploy_unpacked_archive` and pending-marker semantics when changing Core. Verify fresh install, unchanged version without a restart, download failure, invalid ZIP, cancellation, failed startup, rollback and retry through the generated fork updater. Check configuration, keys and data across switches. Verify the production bundled-data path against upstream Program.cs and confirm the startup log reports a nonempty ISO catalog. HTTP success alone does not verify lookups. Keep IRG-012 open until an actual LXC version upgrade passes.
+
+## Release naming
+
+Use the installer slug for tags (e.g. `immich-reversegeo-v0.1.0-rc1`) and the product name for titles (e.g. `Immich ReverseGeo v0.1.0-rc1`). Version each installer independently. Keep the root table to one documentation link per product and track milestones in the respective roadmap.
 
 ## Console update contract
 

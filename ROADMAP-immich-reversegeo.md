@@ -1,4 +1,4 @@
-# Immich ReverseGeo LXC - v0.11
+# Immich ReverseGeo LXC - RC1
 
 ## Scope and decisions
 
@@ -42,7 +42,7 @@ Requires IRG-005 and IRG-008.
 
 - [x] IRG-011 Stage the approved web ZIP with Core `singlefile`, check its SHA-256 before Core extraction, validate the package and exchange runtime directories on Debian 13. Check systemd and HTTP readiness and restore the previous runtime on startup failure. [Operator instructions](docs/immich-reversegeo/README.md#updates).
   - Community Scripts reference at `bbbcf060`: [Ollama staging](https://github.com/community-scripts/ProxmoxVE/blob/bbbcf0609c798e222f43ed19c7b3c29102568803/ct/ollama.sh), [Shoko ZIP](https://github.com/community-scripts/ProxmoxVE/blob/bbbcf0609c798e222f43ed19c7b3c29102568803/ct/shoko.sh) and [iVentoy readiness](https://github.com/community-scripts/ProxmoxVE/blob/bbbcf0609c798e222f43ed19c7b3c29102568803/ct/iventoy.sh).
-  - Verified v0.1.0 provenance against `immich-reversegeo/immich-reversegeo/.github/workflows/release.yml` and the IRG-004 source commit. The installer preview retains a manual version pin. Worker and schema confirmation remains manual.
+  - Verified v0.1.0 provenance against `immich-reversegeo/immich-reversegeo/.github/workflows/release.yml` and the IRG-004 source commit. The installer retains a manual version pin. Worker and schema confirmation remains manual.
 - [ ] IRG-012 Verify updater origin and pin, restart, no-new-release behavior, failed update and one version upgrade through the normal `update` entry point. Review the installer diff and publish install instructions after verification.
 
 - [ ] IRG-013 Implement and verify stable release selection, asset digest and signed provenance checks against the expected upstream release workflow, package identity, supported database schema and idle worker checks. Exercise rejection paths before enabling unpinned application updates. Activation remains operator-invoked and depends on IRG-009/011/012.
@@ -64,9 +64,11 @@ Source review: [database writes and resets](https://github.com/immich-reversegeo
 
 ## Ongoing maintenance
 
-The shared manual, agent-assisted maintenance cycle applies to this installer preview. New ReverseGeo application releases require individual approval until staged updates and database integration pass LXC verification. After the gates in IRG-013 have passed, an operator-invoked `update` may select a newer stable upstream release without an application pin or manual approval per release. The common Core pin remains unchanged by application updates. See [AGENTS.md](AGENTS.md#immich-reversegeo---standalone-native-release-package).
+The shared manual, agent-assisted maintenance cycle applies to this installer. New ReverseGeo application releases require individual approval until staged updates and database integration pass LXC verification. After the gates in IRG-013 have passed, an operator-invoked `update` may select a newer stable upstream release without an application pin or manual approval per release. The common Core pin remains unchanged by application updates. See [AGENTS.md](AGENTS.md#immich-reversegeo---standalone-native-release-package).
 
 ## Change log
+
+- v0.12 - Prepared installer v0.1.0-rc1 for LXC and database integration testing.
 
 - v0.11 - Implemented staged updates for the approved release with HTTP startup verification and runtime recovery. Added the production geodata path and documented PostgreSQL and optional HTTPS configuration.
 

@@ -1,6 +1,12 @@
-# Immich ReverseGeo LXC installer preview
+# Immich ReverseGeo LXC
 
-Native v0.1.0 package for an unprivileged Debian 13 LXC. Defaults are 2 vCPUs, 2 GiB RAM and 16 GiB disk. Allow extra space for downloaded country data.
+Standalone native [Immich ReverseGeo](https://github.com/immich-reversegeo/immich-reversegeo) installer for Proxmox VE.
+
+Status: v0.1.0-rc1.
+
+## Recommended LXC settings
+
+The installer deploys ReverseGeo v0.1.0 in an unprivileged Debian 13 LXC. Defaults are 2 vCPUs, 2 GiB RAM and 16 GiB disk. Allow extra space for downloaded country data.
 
 ## Install on Proxmox
 

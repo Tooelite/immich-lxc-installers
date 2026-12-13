@@ -1,6 +1,8 @@
-# Immich Community Installer (RC1)
+# Immich LXC
 
 **Native Immich on Proxmox VE with protection against automatic asset removal and optional read-only SSHFS libraries.**
+
+Status: v0.1.0-rc1.
 
 This fork of [Community Scripts - Proxmox VE](https://github.com/community-scripts/ProxmoxVE) is intended for installations that keep their original photos and videos on separate storage and use Immich to index, organize and view them. It builds Immich in an LXC without Docker, using the upstream installer and a release-specific source patch.
 
