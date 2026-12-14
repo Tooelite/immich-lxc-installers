@@ -123,11 +123,16 @@ reversegeo_input() (
   read -r -p "Username [admin]: " user </dev/tty || exit 1
   user=${user:-admin}
   [[ $user =~ ^[a-zA-Z0-9._-]{1,64}$ ]] || { echo "Invalid username." >&2; exit 1; }
-  IFS= read -rs -p "Password: " password </dev/tty || exit 1
-  echo >&2
-  IFS= read -rs -p "Confirm password: " repeat </dev/tty || exit 1
-  echo >&2
-  [[ -n $password && $password == "$repeat" ]] || { echo "Empty or mismatched password." >&2; exit 1; }
+  while true; do
+    IFS= read -rs -p "Password: " password </dev/tty || exit 1
+    echo >&2
+    IFS= read -rs -p "Confirm password: " repeat </dev/tty || exit 1
+    echo >&2
+    if [[ -n $password && $password == "$repeat" ]]; then
+      break
+    fi
+    echo "Empty or mismatched password. Try again, or press Ctrl+C to cancel." >&2
+  done
   printf 'true\n%s\n%s\n' "$user" "$password"
 )
 
