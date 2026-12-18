@@ -6,7 +6,7 @@
 # Source: https://immich.app | Github: https://github.com/immich-app/immich
 
 # Match the release selected by the host; the core passes the scripts origin.
-RELEASE="v3.4.2"
+RELEASE="v3.4.3"
 readonly RELEASE
 
 source /dev/stdin <<<"$FUNCTIONS_FILE_PATH"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The upstream release selects the corresponding patch directory.
-RELEASE="v3.4.2"
+RELEASE="v3.4.3"
 readonly RELEASE
 # bash -c has no checkout path for the core to infer its origin from.
 # Set the scripts origin before bootstrap; keep the upstream core unchanged.
